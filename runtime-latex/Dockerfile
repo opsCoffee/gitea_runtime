@@ -78,10 +78,8 @@ RUN export PATH="$HOME/.TinyTeX/bin/x86_64-linux:$PATH" && \
     } && \
     # 安装基础 LaTeX 包
     install_package latex-bin && \
-    # 安装 XeTeX 和相关包
-    install_package xetex && \
-    # 安装字体支持包
-    install_package fontspec && \
+    # TeX Live 2026: xetex 已移入 collection-xetex，单独安装会失败
+    install_package collection-xetex && \
     # 安装常用数学包（分别安装，避免 amssymb 不存在的问题）
     install_package amsmath && \
     install_package amsfonts && \
