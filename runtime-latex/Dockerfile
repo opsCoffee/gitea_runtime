@@ -26,7 +26,7 @@ RUN apt-get update && \
         wget \
         perl \
         ca-certificates \
-        gnupg2 \
+        gnupg \
         xz-utils \
         # XeTeX 运行时依赖
         libfontconfig1 \
