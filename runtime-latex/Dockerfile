@@ -3,8 +3,8 @@
 # =================================================================
 
 # 构建参数
-ARG NODE_VERSION=20.17.0
-ARG TINYTEX_VERSION=2024.01
+ARG NODE_VERSION=22.23.0
+ARG TINYTEX_VERSION=2026.04
 ARG TINYTEX_INSTALLER_URL=https://yihui.org/tinytex/install-bin-unix.sh
 ARG TINYTEX_INSTALLER_SHA256=
 ARG GITEA_VERSION=dev
@@ -13,7 +13,7 @@ ARG BUILD_DATE
 # =================================================================
 # 第一阶段：构建精简的 TinyTeX 环境
 # =================================================================
-FROM debian:12-slim AS tex-builder
+FROM debian:13-slim AS tex-builder
 
 ARG TINYTEX_INSTALLER_URL=https://yihui.org/tinytex/install-bin-unix.sh
 ARG TINYTEX_INSTALLER_SHA256=
@@ -133,11 +133,11 @@ RUN set -e && \
 # =================================================================
 # 第二阶段：构建最终的 Node.js + TeX 运行时镜像
 # =================================================================
-FROM node:${NODE_VERSION}-bookworm-slim
+FROM node:${NODE_VERSION}-trixie-slim
 
 # 重新声明运行时需要的构建参数
-ARG NODE_VERSION=20.17.0
-ARG TINYTEX_VERSION=2024.01
+ARG NODE_VERSION=22.23.0
+ARG TINYTEX_VERSION=2026.04
 ARG TINYTEX_INSTALLER_URL=https://yihui.org/tinytex/install-bin-unix.sh
 ARG TINYTEX_INSTALLER_SHA256=
 ARG GITEA_VERSION=dev

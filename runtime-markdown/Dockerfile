@@ -2,10 +2,17 @@
 # Gitea Runtime: Markdown 格式化运行时
 # =================================================================
 
+# 构建参数
+ARG GITEA_VERSION=dev
+ARG BUILD_DATE
+
 # =================================================================
 # 第一阶段：构建阶段
 # =================================================================
-FROM node:lts-alpine3.20 AS builder
+FROM node:lts-alpine3.24 AS builder
+
+ARG GITEA_VERSION
+ARG BUILD_DATE
 
 # 设置环境变量
 ENV LANG=en_US.UTF-8 \
@@ -21,7 +28,7 @@ RUN apk add --no-cache bash curl git python3 && \
 # =================================================================
 # 第二阶段：运行时阶段
 # =================================================================
-FROM node:lts-alpine3.20
+FROM node:lts-alpine3.24
 
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
@@ -69,7 +76,7 @@ WORKDIR /app
 USER appuser
 
 # 添加健康检查
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD markdownlint-cli2 --version || exit 1
 
 # 设置默认命令

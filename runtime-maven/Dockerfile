@@ -2,22 +2,26 @@
 # Gitea Runtime: Maven Java 构建环境
 # =================================================================
 
+# 构建参数
+ARG GITEA_VERSION=dev
+ARG BUILD_DATE
+
 # 基础镜像：BellSoft Liberica JDK 17 with JavaFX (Debian Slim)
-ARG MAVEN_VERSION=3.9.12
-ARG MAVEN_SHA512=0a1be79f02466533fc1a80abbef8796e4f737c46c6574ede5658b110899942a94db634477dfd3745501c80aef9aac0d4f841d38574373f7e2d24cce89d694f70
+ARG MAVEN_VERSION=3.9.16
+ARG MAVEN_SHA512=831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
 ARG MAVEN_DIST_BASE_URL=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven
 FROM bellsoft/liberica-openjdk-debian:17
 
-ARG MAVEN_VERSION=3.9.12
-ARG MAVEN_SHA512=0a1be79f02466533fc1a80abbef8796e4f737c46c6574ede5658b110899942a94db634477dfd3745501c80aef9aac0d4f841d38574373f7e2d24cce89d694f70
+ARG MAVEN_VERSION=3.9.16
+ARG MAVEN_SHA512=831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
 ARG MAVEN_DIST_BASE_URL=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven
-ARG GITEA_VERSION=dev
+ARG GITEA_VERSION
 ARG BUILD_DATE
 
 # 使用 OCI 标准标签
 LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
       org.opencontainers.image.title="Gitea Runtime Maven" \
-      org.opencontainers.image.description="Maven build environment for Java projects with Liberica JDK 17 and Node.js 20" \
+      org.opencontainers.image.description="Maven build environment for Java projects with Liberica JDK 17 and Node.js 22" \
       org.opencontainers.image.version="${GITEA_VERSION}" \
       org.opencontainers.image.created="${BUILD_DATE}" \
       org.opencontainers.image.source="https://git.httpx.online/kenyon/gitea-runtime" \
@@ -34,7 +38,8 @@ ENV LANG=en_US.UTF-8 \
     PATH=$JAVA_HOME/bin:$PATH
 
 # 安装构建常用工具
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN set -e; \
+    apt-get update && apt-get install -y --no-install-recommends \
       curl \
       git \
       bash \
@@ -47,7 +52,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
        | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
     && chmod 0644 /etc/apt/keyrings/nodesource.gpg \
-    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" \
+    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" \
        > /etc/apt/sources.list.d/nodesource.list \
     && rm -rf /var/lib/apt/lists/* \
     # 设置时区
@@ -78,7 +83,7 @@ WORKDIR /workspace
 USER appuser
 
 # 添加健康检查
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD java -version >/dev/null 2>&1 && mvn --version >/dev/null 2>&1 || exit 1
 
 # 默认执行 /bin/bash

@@ -2,9 +2,12 @@
 # Gitea Runtime: ASUSTOR 应用运行时
 # =================================================================
 
-FROM alpine:3.20
-
+# 构建参数
 ARG GITEA_VERSION=dev
+ARG BUILD_DATE
+FROM alpine:3.24
+
+ARG GITEA_VERSION
 ARG BUILD_DATE
 
 # 使用 OCI 标准标签
@@ -37,7 +40,7 @@ RUN apk add --no-cache python3 nodejs npm git tzdata && \
 WORKDIR /app
 
 # 添加健康检查
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD python3 -c "import sys; sys.exit(0)" || exit 1
 
 # 设置默认命令

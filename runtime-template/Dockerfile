@@ -3,18 +3,18 @@
 # =================================================================
 
 # 构建参数
-ARG NODE_VERSION=22.6.0
-ARG NUCLEI_VERSION=v3.1.8
+ARG NODE_VERSION=22.23.0
+ARG NUCLEI_VERSION=v3.9.0
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
 # =================================================================
 # 第一阶段：构建阶段
 # =================================================================
-FROM golang:1.22-alpine AS builder
+FROM golang:1.26-alpine AS builder
 
 # 重新声明构建参数（多阶段构建需要）
-ARG NUCLEI_VERSION=v3.1.8
+ARG NUCLEI_VERSION=v3.9.0
 
 # 安装构建依赖
 RUN apk add --no-cache git ca-certificates
@@ -35,7 +35,7 @@ RUN go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@${NUCLEI_VERS
 FROM node:${NODE_VERSION}-alpine
 
 # 重新声明运行时需要的构建参数
-ARG NODE_VERSION=22.6.0
+ARG NODE_VERSION=22.23.0
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
@@ -96,7 +96,7 @@ WORKDIR /app
 USER appuser
 
 # 添加健康检查 - 验证核心工具是否正常工作
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD nuclei -version && generate-checksum -version || exit 1
 
 # 设置默认命令
