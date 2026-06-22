@@ -13,13 +13,13 @@
 
 | runtime | 说明 | 基础镜像 | 关键工具 | 文档 |
 | --- | --- | --- | --- | --- |
-| `markdown` | Markdown 检查与格式验证 | `node:lts-alpine3.20` | `markdownlint-cli2` | [runtime-markdown/README.md](runtime-markdown/README.md) |
-| `asustor` | ASUSTOR/NAS 相关脚本运行（须以 root 运行，否则 workflow 会因权限中断） | `alpine:3.20` | `python3`, `nodejs`, `npm` | [runtime-asustor/README.md](runtime-asustor/README.md) |
+| `markdown` | Markdown 检查与格式验证 | `node:lts-alpine3.24` | `markdownlint-cli2` | [runtime-markdown/README.md](runtime-markdown/README.md) |
+| `asustor` | ASUSTOR/NAS 相关脚本运行（须以 root 运行，否则 workflow 会因权限中断） | `alpine:3.24` | `python3`, `nodejs`, `npm` | [runtime-asustor/README.md](runtime-asustor/README.md) |
 | `template` | 安全模板处理与验证 | `node:22-alpine` | `nuclei`, `generate-checksum` | [runtime-template/README.md](runtime-template/README.md) |
-| `latex` | LaTeX 编译与中文文档处理 | `node:20.17.0-bookworm-slim` | `TinyTeX`, `xelatex` | [runtime-latex/README.md](runtime-latex/README.md) |
-| `base` | 基础 Node.js 运行环境 | `node:22.6.0-alpine` | `node`, `npm`, `git` | [runtime-base/README.md](runtime-base/README.md) |
+| `latex` | LaTeX 编译与中文文档处理 | `node:22.23.0-trixie-slim` | `TinyTeX`, `xelatex` | [runtime-latex/README.md](runtime-latex/README.md) |
+| `base` | 基础 Node.js 运行环境 | `node:22.23.0-alpine` | `node`, `npm`, `git` | [runtime-base/README.md](runtime-base/README.md) |
 | `maven` | Java / Maven 构建环境 | `bellsoft/liberica-openjdk-debian:17` | `java`, `mvn`, `nodejs` | [runtime-maven/README.md](runtime-maven/README.md) |
-| `claudecode` | Claude Code 开发环境 | `node:22.6.0-alpine` | `claude`, `git`, MCP 工具链 | [runtime-claudecode/README.md](runtime-claudecode/README.md) |
+| `claudecode` | Claude Code 开发环境 | `node:22.23.0-alpine` | `claude`, `git`, MCP 工具链 | [runtime-claudecode/README.md](runtime-claudecode/README.md) |
 
 ## 统一脚本入口
 

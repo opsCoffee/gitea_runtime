@@ -8,7 +8,7 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 基础镜像 | `node:20.17.0-bookworm-slim` |
+| 基础镜像 | `node:22.23.0-trixie-slim` |
 | 默认用户 | `appuser` |
 | 工作目录 | `/app` |
 | 默认命令 | `bash -c "xelatex --version && echo 'TinyTeX is ready!'"` |

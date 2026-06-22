@@ -8,7 +8,7 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 基础镜像 | `node:lts-alpine3.20` |
+| 基础镜像 | `node:lts-alpine3.24` |
 | 默认用户 | `appuser` |
 | 工作目录 | `/app` |
 | 默认命令 | `bash` |

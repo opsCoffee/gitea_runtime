@@ -64,7 +64,7 @@ jobs:
 
 - 环境变量：`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`、`PATH`
 - 运行工具：`java`、`mvn`、`node`、`npm`
-- Maven 版本：`3.9.12`
+- Maven 版本：`3.9.16`
 - 本地仓库：`/home/appuser/.m2`
 
 ## 安全与维护
