@@ -3,33 +3,39 @@
 # =================================================================
 
 # 构建参数
+ARG NODE_VERSION=22.23.0
+ARG MARKDOWNLINT_CLI2_VERSION=0.24.0
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
 # =================================================================
 # 第一阶段：构建阶段
 # =================================================================
-FROM node:lts-alpine3.24 AS builder
+FROM node:${NODE_VERSION}-trixie-slim AS builder
 
-ARG GITEA_VERSION
+ARG NODE_VERSION=22.23.0
+ARG MARKDOWNLINT_CLI2_VERSION=0.24.0
+ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
 # 设置环境变量
-ENV LANG=en_US.UTF-8 \
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=en_US.UTF-8 \
     LANGUAGE=en_US.UTF-8 \
-    LC_ALL=en_US.UTF-8 \
+    LC_ALL=C.UTF-8 \
     TZ=Asia/Shanghai
 
-# 安装必要的工具和全局 npm 包
-RUN apk add --no-cache bash curl git python3 && \
-    ln -sf python3 /usr/bin/python && \
-    npm install -g markdownlint-cli2
+# 安装固定版本的全局 npm 包
+RUN npm install -g "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" && \
+    rm -rf /root/.npm /tmp/*
 
 # =================================================================
 # 第二阶段：运行时阶段
 # =================================================================
-FROM node:lts-alpine3.24
+FROM node:${NODE_VERSION}-trixie-slim
 
+ARG NODE_VERSION=22.23.0
+ARG MARKDOWNLINT_CLI2_VERSION=0.24.0
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
@@ -46,18 +52,32 @@ LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
       org.opencontainers.image.url="https://git.httpx.online/kenyon/gitea-runtime"
 
 # 设置环境变量
-ENV LANG=en_US.UTF-8 \
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=en_US.UTF-8 \
     LANGUAGE=en_US.UTF-8 \
-    LC_ALL=en_US.UTF-8 \
+    LC_ALL=C.UTF-8 \
     TZ=Asia/Shanghai
 
 # 安装运行时必要的工具，并清理缓存
-RUN apk add --no-cache bash curl git python3 vim dos2unix perl tzdata && \
-    ln -sf python3 /usr/bin/python && \
+RUN set -eux; \
+    apt-get update && \
+    apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends \
+        bash \
+        curl \
+        git \
+        python3 \
+        vim \
+        dos2unix \
+        perl \
+        tzdata \
+        ca-certificates && \
+    ln -sf /usr/bin/python3 /usr/bin/python && \
     # 设置时区
-    cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo "Asia/Shanghai" > /etc/timezone && \
-    rm -rf /var/cache/apk/* /tmp/* /var/tmp/*
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 # 从构建阶段复制已安装的 npm 包
 COPY --from=builder /usr/local/lib/node_modules /usr/local/lib/node_modules
@@ -65,9 +85,10 @@ COPY --from=builder /usr/local/bin/markdownlint-cli2 /usr/local/bin/
 RUN ln -sf /usr/local/lib/node_modules/markdownlint-cli2/markdownlint-cli2.mjs /usr/local/bin/markdownlint-cli2.mjs
 
 # 创建非 root 用户
-RUN adduser -D appuser && \
+RUN groupadd -g 1001 nodejs && \
+    useradd -r -m -u 1001 -g nodejs appuser && \
     mkdir -p /app && \
-    chown -R appuser:appuser /app
+    chown -R appuser:nodejs /app
 
 # 设置工作目录
 WORKDIR /app

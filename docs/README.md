@@ -18,7 +18,6 @@
 - [runtime-latex/README.md](../runtime-latex/README.md)
 - [runtime-base/README.md](../runtime-base/README.md)
 - [runtime-maven/README.md](../runtime-maven/README.md)
-- [runtime-claudecode/README.md](../runtime-claudecode/README.md)
 
 ## 阅读顺序建议
 

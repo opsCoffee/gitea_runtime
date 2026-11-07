@@ -3,11 +3,13 @@
 # =================================================================
 
 # 构建参数
+ARG NODE_VERSION=22.23.0
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
-FROM alpine:3.24
+FROM node:${NODE_VERSION}-trixie-slim
 
-ARG GITEA_VERSION
+ARG NODE_VERSION=22.23.0
+ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
 # 使用 OCI 标准标签
@@ -23,18 +25,30 @@ LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
       org.opencontainers.image.url="https://git.httpx.online/kenyon/gitea-runtime"
 
 # 设置环境变量
-ENV LANG=en_US.UTF-8 \
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=en_US.UTF-8 \
     LANGUAGE=en_US.UTF-8 \
-    LC_ALL=en_US.UTF-8 \
+    LC_ALL=C.UTF-8 \
     TZ=Asia/Shanghai \
     PYTHONUNBUFFERED=1
 
-# 安装必要的工具并清理缓存
-RUN apk add --no-cache python3 nodejs npm git tzdata && \
+# 安装必要的工具并清理缓存（复用官方 Node.js 镜像内置的 node/npm，避免 Debian apt 拆包膨胀）
+RUN set -eux; \
+    apt-get update && \
+    apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends \
+        python3 \
+        git \
+        tzdata \
+        ca-certificates && \
     # 设置时区
-    cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo "Asia/Shanghai" > /etc/timezone && \
-    rm -rf /var/cache/apk/* /tmp/* /var/tmp/*
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* && \
+    python3 --version && \
+    node --version && \
+    npm --version
 
 # 设置工作目录
 WORKDIR /app

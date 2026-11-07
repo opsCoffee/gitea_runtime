@@ -10,9 +10,9 @@ source "$REPO_ROOT/scripts/lib/config.sh"
 
 WORKFLOW_FILE="$REPO_ROOT/.github/workflows/build.yml"
 WORKFLOW_CONTENT="$(cat "$WORKFLOW_FILE")"
-EXPECTED_BUILD_RUNTIMES="markdown, asustor, template, latex, base, maven, claudecode"
-EXPECTED_TEST_RUNTIMES="markdown, asustor, template, latex, base, maven, claudecode"
-EXPECTED_PUSH_RUNTIMES="markdown, asustor, template, latex, base, maven, claudecode"
+EXPECTED_BUILD_RUNTIMES="markdown, asustor, template, latex, base, maven"
+EXPECTED_TEST_RUNTIMES="markdown, asustor, template, latex, base, maven"
+EXPECTED_PUSH_RUNTIMES="markdown, asustor, template, latex, base, maven"
 
 error_exit() {
     echo "错误: $1" >&2
@@ -39,6 +39,8 @@ main() {
     assert_contains "bash ./tests/smoke/runtimectl_smoke.sh" "CLI smoke test 调用"
     assert_contains "bash ./scripts/runtimectl.sh build" "统一 build 入口"
     assert_contains "bash ./scripts/runtimectl.sh test" "统一 test 入口"
+    assert_contains "exit-code: '1'" "Trivy 漏洞扫描门禁阻断开关"
+    assert_contains "ignore-unfixed: true" "Trivy 忽略未修复上游漏洞配置"
     assert_contains "./scripts/ci/push_release_image.sh" "发布辅助脚本调用"
 
     echo "workflow 配置校验通过"
@@ -46,7 +48,6 @@ main() {
     echo "workflow build runtime: ${EXPECTED_BUILD_RUNTIMES}"
     echo "workflow test runtime: ${EXPECTED_TEST_RUNTIMES}"
     echo "workflow push runtime: ${EXPECTED_PUSH_RUNTIMES}"
-    echo "说明: workflow 当前已将全部受支持 runtime 纳入 build/test 显式覆盖集，push 发布集现也纳入 maven 与 claudecode；但 runtime 列表仍由显式配置控制，不自动追随脚本支持全集。"
 }
 
 main "$@"

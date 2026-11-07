@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runtime: [markdown, asustor, template, latex, base, maven, claudecode]
+        runtime: [markdown, asustor, template, latex, base, maven]
     outputs:
       image_tag: ${{ steps.get_sha.outputs.sha }}
 
@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runtime: [markdown, asustor, template, latex, base, maven, claudecode]
+        runtime: [markdown, asustor, template, latex, base, maven]
     
     steps:
       - name: Checkout code
@@ -147,11 +147,13 @@ jobs:
           format: 'sarif'
           output: '${{ env.SARIF_FILE }}'
           severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+          ignore-unfixed: true
           cache: 'false'
-        continue-on-error: true
 
       - name: Check if SARIF file exists
         id: check_sarif
+        if: always()
         run: |
           if [ -f "$SARIF_FILE" ]; then
             echo "sarif_exists=true" >> $GITHUB_OUTPUT
@@ -165,7 +167,7 @@ jobs:
 
       - name: Upload Trivy scan results
         uses: github/codeql-action/upload-sarif@v4
-        if: steps.check_sarif.outputs.sarif_exists == 'true'
+        if: always() && steps.check_sarif.outputs.sarif_exists == 'true'
         with:
           sarif_file: '${{ env.SARIF_FILE }}'
         continue-on-error: true
@@ -176,8 +178,8 @@ jobs:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && needs.build.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped')
     strategy:
       matrix:
-        runtime: [markdown, asustor, template, latex, base, maven, claudecode]
-    timeout-minutes: ${{ matrix.runtime == 'latex' && 120 || ((matrix.runtime == 'maven' || matrix.runtime == 'claudecode') && 90 || 60) }}
+        runtime: [markdown, asustor, template, latex, base, maven]
+    timeout-minutes: ${{ matrix.runtime == 'latex' && 120 || (matrix.runtime == 'maven' && 90 || 60) }}
 
     steps:
       - name: Checkout code
@@ -200,8 +202,9 @@ jobs:
           echo "date=$(date +%Y%m%d)" >> $GITHUB_OUTPUT
           echo "IMAGE_REPO=${{ env.REGISTRY }}/${{ env.REGISTRY_NAMESPACE }}/gitea-runtime-${{ matrix.runtime }}" >> $GITHUB_ENV
 
-      # 下载已构建和测试过的镜像
+      # 下载已构建和测试过的镜像（仅单架构发布的 latex 需要复用 tar 制品）
       - name: Download tested image artifact
+        if: matrix.runtime == 'latex'
         uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.runtime }}-image

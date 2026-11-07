@@ -23,6 +23,8 @@ graph TB
         I --> K[gitea-runtime-asustor]
         I --> L[gitea-runtime-template]
         I --> M[gitea-runtime-latex]
+        I --> R[gitea-runtime-base]
+        I --> S[gitea-runtime-maven]
     end
     
     subgraph "Gitea Runner 使用"
@@ -30,6 +32,8 @@ graph TB
         K --> O[ASUSTOR 应用构建]
         L --> P[安全模板验证]
         M --> Q[LaTeX 文档编译]
+        R --> U[通用 Node.js 任务]
+        S --> V[Java / Maven 构建]
     end
     
     style A fill:#e1f5fe
@@ -38,6 +42,8 @@ graph TB
     style O fill:#e8f5e8
     style P fill:#e8f5e8
     style Q fill:#e8f5e8
+    style U fill:#e8f5e8
+    style V fill:#e8f5e8
 ```
 
 ## 运行时环境架构
@@ -45,7 +51,7 @@ graph TB
 ### 1. runtime-markdown
 ```
 ┌─────────────────────────────────────┐
-│         Node.js LTS Alpine          │
+│     Node.js 22.23.0 Trixie Slim     │
 ├─────────────────────────────────────┤
 │  • markdownlint-cli2                │
 │  • Python 3                        │
@@ -60,11 +66,11 @@ graph TB
 ### 2. runtime-latex
 ```
 ┌─────────────────────────────────────┐
-│       Node.js 20 Bookworm          │
+│     Node.js 22.23.0 Trixie Slim     │
 ├─────────────────────────────────────┤
 │  • TinyTeX (精简版)                 │
 │  • XeLaTeX 编译器                   │
-│  • 中文字体支持 (fandol)            │
+│  • 中文字体支持 (fonts-noto-cjk)    │
 │  • 常用宏包 (ctex, enumitem 等)    │
 ├─────────────────────────────────────┤
 │         多阶段构建优化              │
@@ -76,7 +82,7 @@ graph TB
 ### 3. runtime-asustor
 ```
 ┌─────────────────────────────────────┐
-│          Alpine Linux               │
+│   Node.js 22.23.0 Trixie Slim (root)│
 ├─────────────────────────────────────┤
 │  • Python 3                        │
 │  • Node.js                         │
@@ -88,11 +94,19 @@ graph TB
 ### 4. runtime-template
 ```
 ┌─────────────────────────────────────┐
-│         Node.js 22 Alpine          │
+│     Node.js 22.23.0 Trixie Slim     │
 ├─────────────────────────────────────┤
 │  • Nuclei 安全扫描工具              │
-│  • Go 运行时环境                    │
+│  • Go 1.26 多阶段编译环境           │
 │  • 模板验证工具                     │
+└─────────────────────────────────────┘
+```
+
+### 5. runtime-base / runtime-maven
+```
+┌─────────────────────────────────────┐
+│  • base: Node.js 22.23.0 Trixie     │
+│  • maven: Liberica JDK 17 + Maven   │
 └─────────────────────────────────────┘
 ```
 
@@ -213,7 +227,7 @@ graph TB
 │  └─ BuildKit 加速                                           │
 ├─────────────────────────────────────────────────────────────┤
 │  大小优化                                                    │
-│  ├─ Alpine 基础镜像                                          │
+│  ├─ Debian Slim 基础镜像                                     │
 │  ├─ 依赖精简                                                 │
 │  ├─ 缓存清理                                                 │
 │  └─ 文档移除                                                 │

@@ -153,25 +153,7 @@ analyze_dockerfile() {
     if [[ "$AGGRESSIVE_MODE" == true ]]; then
         report_append_line "$OPTIMIZATION_REPORT" "- 激进模式: 建议进一步清理包管理器缓存和临时文件"
     fi
-    report_append_blank "$OPTIMIZATION_REPORT"
-}
-
-generate_optimized_dockerfile() {
-    local runtime_name="$1"
-    local original_dockerfile
-    local optimized_dockerfile
-
-    original_dockerfile="$(runtime_context_dir "$runtime_name")/Dockerfile"
-    optimized_dockerfile="$(runtime_context_dir "$runtime_name")/Dockerfile.optimized"
-
-    if [[ "$DRY_RUN" == true ]]; then
-        report_append_line "$OPTIMIZATION_REPORT" "- [dry-run] 将生成优化建议文件: $optimized_dockerfile"
-        report_append_blank "$OPTIMIZATION_REPORT"
-        return
-    fi
-
-    cp "$original_dockerfile" "$optimized_dockerfile"
-    report_append_line "$OPTIMIZATION_REPORT" "- 已生成优化建议文件: $optimized_dockerfile"
+    report_append_line "$OPTIMIZATION_REPORT" "- 已完成静态规则检查: $dockerfile_path"
     report_append_blank "$OPTIMIZATION_REPORT"
 }
 
@@ -244,7 +226,6 @@ optimize_runtime() {
     log_info "🔧 优化分析 runtime: ${runtime_name}"
     backup_image "$runtime_name"
     analyze_dockerfile "$runtime_name"
-    generate_optimized_dockerfile "$runtime_name"
     analyze_image "$runtime_name"
 }
 

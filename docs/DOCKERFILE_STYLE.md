@@ -71,7 +71,7 @@
 
 ### 5. RUN 风格
 
-- 简单 Alpine 镜像允许使用 `RUN ... && ...` 的紧凑写法。
+- 单阶段与多阶段 Debian Slim 镜像均应在安装依赖前执行 `apt-get update && apt-get upgrade -y` 并清理 `/var/lib/apt/lists/* /tmp/* /var/tmp/*`。
 - 多步骤、带条件或函数的复杂构建逻辑，统一使用 `set -e` 或 `set -eux` 的分段写法。
 - 允许多阶段镜像比简单镜像更详细，不要求为追求形式统一而牺牲可读性。
 

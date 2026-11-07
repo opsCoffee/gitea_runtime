@@ -149,12 +149,15 @@ EOF
         return
     fi
 
-    local changelog_content
-    changelog_content=$(cat "$CHANGELOG_FILE")
+    local existing_releases
+    existing_releases=$(awk '/^## \[[0-9]/{found=1} found{print}' "$CHANGELOG_FILE")
     {
         echo "# 变更日志"
         echo
         echo "本文档记录了项目的所有重要变更。"
+        echo
+        echo "格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，"
+        echo "版本控制遵循 [语义化版本](https://semver.org/lang/zh-CN/)。"
         echo
         echo "## [未发布]"
         echo
@@ -176,8 +179,10 @@ EOF
         echo
         echo "### 移除"
         echo "- 无"
-        echo
-        printf '%s\n' "$changelog_content" | tail -n +10
+        if [[ -n "$existing_releases" ]]; then
+            echo
+            printf '%s\n' "$existing_releases"
+        fi
     } > "${CHANGELOG_FILE}.tmp"
     mv "${CHANGELOG_FILE}.tmp" "$CHANGELOG_FILE"
     log_success "✅ 变更日志已更新"

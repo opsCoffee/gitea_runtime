@@ -111,9 +111,6 @@ shellcheck -x scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scrip
 - `runtime-maven`：
   - 固定版本下载地址必须用可验证且稳定的官方源。
   - 非 root 用户必须有可写的 Maven 本地仓库目录。
-- `runtime-claudecode`：
-  - `COPY` 路径必须与统一构建上下文一致。
-  - Claude 配置和 hook 模板必须安装到运行时用户 home，而不是 root home。
 - `runtime-markdown`：
   - `markdownlint-cli2` 的入口脚本会依赖 `markdownlint-cli2.mjs`，不能只复制 bin 文件本身。
 - `optimize`：

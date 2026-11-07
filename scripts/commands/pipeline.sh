@@ -23,6 +23,7 @@ SKIP_TEST=false
 SKIP_SECURITY=false
 SKIP_PERFORMANCE=false
 SKIP_OPTIMIZATION=false
+PRUNE_DOCKER=false
 DRY_RUN=false
 START_TIME=0
 PIPELINE_SUCCESS=true
@@ -43,6 +44,7 @@ show_help() {
   --skip-performance  跳过性能监控
   --skip-optimization 跳过优化分析
   --quick             快速模式，跳过性能监控与优化分析
+  --prune             流水线结束后清理悬空 Docker 镜像与构建缓存
   --dry-run           仅打印将执行的子命令
 EOF
 }
@@ -111,6 +113,10 @@ parse_args() {
             --quick)
                 SKIP_PERFORMANCE=true
                 SKIP_OPTIMIZATION=true
+                shift
+                ;;
+            --prune)
+                PRUNE_DOCKER=true
                 shift
                 ;;
             --dry-run)
@@ -218,8 +224,8 @@ run_security_step() {
         return 0
     fi
 
-    append_step_status "安全扫描" "⚠️"
-    return 0
+    append_step_status "安全扫描" "❌"
+    return 1
 }
 
 run_performance_step() {
@@ -242,8 +248,8 @@ run_performance_step() {
         return 0
     fi
 
-    append_step_status "性能监控" "⚠️"
-    return 0
+    append_step_status "性能监控" "❌"
+    return 1
 }
 
 run_optimization_step() {
@@ -266,8 +272,8 @@ run_optimization_step() {
         return 0
     fi
 
-    append_step_status "优化分析" "⚠️"
-    return 0
+    append_step_status "优化分析" "❌"
+    return 1
 }
 
 generate_comprehensive_report() {
@@ -303,7 +309,7 @@ generate_comprehensive_report() {
 }
 
 cleanup() {
-    if [[ "$DRY_RUN" == true ]]; then
+    if [[ "$DRY_RUN" == true || "$PRUNE_DOCKER" != true ]]; then
         return
     fi
 
@@ -314,7 +320,6 @@ cleanup() {
     log_info ""
     log_info "🧹 清理临时 Docker 资源"
     docker image prune -f >/dev/null 2>&1 || true
-    docker builder prune -f >/dev/null 2>&1 || true
 }
 
 show_final_result() {

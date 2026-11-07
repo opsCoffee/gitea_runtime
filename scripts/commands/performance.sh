@@ -103,6 +103,35 @@ setup_report_dir() {
     log_info "📁 报告将保存到: $REPORT_DIR"
 }
 
+now_ms() {
+    if command -v python3 >/dev/null 2>&1; then
+        python3 -c 'import time; print(int(time.time() * 1000))'
+        return
+    fi
+    if command -v perl >/dev/null 2>&1; then
+        perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'
+        return
+    fi
+    echo $(($(date +%s) * 1000))
+}
+
+format_bytes_iec() {
+    local bytes="$1"
+    if command -v numfmt >/dev/null 2>&1; then
+        printf '%s\n' "$bytes" | numfmt --to=iec
+        return
+    fi
+    awk -v b="$bytes" 'BEGIN {
+        split("B Ki M G T", u, " ");
+        i = 1;
+        while (b >= 1024 && i < 5) {
+            b /= 1024;
+            i++;
+        }
+        printf "%.1f%s\n", b, u[i];
+    }'
+}
+
 analyze_image_sizes() {
     local report_file="$REPORT_DIR/image_sizes.md"
     local runtime_name
@@ -111,23 +140,23 @@ analyze_image_sizes() {
         "# Docker 镜像大小分析报告" \
         "生成时间: $(date)" \
         "" \
-        "| 镜像名称 | 大小 | 压缩大小 | 层数 | 优化建议 |" \
-        "|----------|------|----------|------|----------|"
+        "| 镜像名称 | 大小 | 层数 | 优化建议 |" \
+        "|----------|------|------|----------|"
 
     for runtime_name in "${TARGET_RUNTIMES[@]}"; do
         local ref
         ref="$(image_ref "$runtime_name")"
         if ! docker image inspect "$ref" >/dev/null 2>&1; then
-            report_append_line "$report_file" "| $ref | N/A | N/A | N/A | 镜像不存在 |"
+            report_append_line "$report_file" "| $ref | N/A | N/A | 镜像不存在 |"
             continue
         fi
 
+        local raw_size
         local size
-        local compressed_size
         local layers
         local suggestions="已优化"
-        size=$(docker image inspect "$ref" --format '{{.Size}}' | numfmt --to=iec)
-        compressed_size=$(docker image inspect "$ref" --format '{{.VirtualSize}}' | numfmt --to=iec)
+        raw_size=$(docker image inspect "$ref" --format '{{.Size}}')
+        size=$(format_bytes_iec "$raw_size")
         layers=$(docker image inspect "$ref" --format '{{len .RootFS.Layers}}')
 
         if [[ "$layers" -gt 10 ]]; then
@@ -137,7 +166,7 @@ analyze_image_sizes() {
             suggestions="${suggestions},考虑多阶段构建"
         fi
 
-        report_append_line "$report_file" "| $ref | $size | $compressed_size | $layers | $suggestions |"
+        report_append_line "$report_file" "| $ref | $size | $layers | $suggestions |"
     done
 }
 
@@ -169,9 +198,9 @@ benchmark_startup_time() {
         while [[ ${#times[@]} -lt "$BENCHMARK_ITERATIONS" ]]; do
             local start_time
             local end_time
-            start_time=$(date +%s%3N)
+            start_time=$(now_ms)
             docker run --rm "$ref" echo "test" >/dev/null 2>&1
-            end_time=$(date +%s%3N)
+            end_time=$(now_ms)
             times+=($((end_time - start_time)))
         done
 
@@ -240,9 +269,6 @@ runtime_specific_suggestions() {
             ;;
         maven)
             echo "- 继续固定 Node/npm 侧版本以提升可重现性"
-            ;;
-        claudecode)
-            echo "- 收紧构建期远程依赖并提升缓存命中率"
             ;;
     esac
 }
@@ -321,7 +347,6 @@ main() {
     fi
 
     require_command docker
-    require_command numfmt
     if [[ "$ANALYZE_ONLY" != true ]]; then
         require_command bc
     fi

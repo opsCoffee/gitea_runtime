@@ -11,13 +11,10 @@ ARG BUILD_DATE
 # =================================================================
 # 第一阶段：构建阶段
 # =================================================================
-FROM golang:1.26-alpine AS builder
+FROM golang:1.26-trixie AS builder
 
 # 重新声明构建参数（多阶段构建需要）
 ARG NUCLEI_VERSION=v3.9.0
-
-# 安装构建依赖
-RUN apk add --no-cache git ca-certificates
 
 # 设置工作目录
 WORKDIR /go/src
@@ -32,7 +29,7 @@ RUN go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@${NUCLEI_VERS
 # =================================================================
 # 第二阶段：运行时阶段
 # =================================================================
-FROM node:${NODE_VERSION}-alpine
+FROM node:${NODE_VERSION}-trixie-slim
 
 # 重新声明运行时需要的构建参数
 ARG NODE_VERSION=22.23.0
@@ -52,38 +49,42 @@ LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
       org.opencontainers.image.url="https://git.httpx.online/kenyon/gitea-runtime"
 
 # 设置环境变量
-ENV LANG=en_US.UTF-8 \
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=en_US.UTF-8 \
     LANGUAGE=en_US.UTF-8 \
-    LC_ALL=en_US.UTF-8 \
+    LC_ALL=C.UTF-8 \
     TZ=Asia/Shanghai
 
 # 复制编译好的二进制文件到新镜像
 COPY --from=builder /go/bin/nuclei /go/bin/generate-checksum /usr/local/bin/
 
 # 创建非 root 用户（使用与项目一致的 UID/GID）
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S appuser -u 1001 -G nodejs
+RUN groupadd -g 1001 nodejs && \
+    useradd -r -m -u 1001 -g nodejs appuser
 
 # 安装运行时所需的依赖并清理缓存
 RUN set -eux; \
-    apk update && \
-    apk add --no-cache \
+    apt-get update && \
+    apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends \
         dos2unix \
         curl \
         bash \
         git \
         python3 \
-        py3-pip \
+        python3-pip \
         tree \
-        tzdata && \
+        tzdata \
+        ca-certificates && \
     # 设置时区
-    cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo "Asia/Shanghai" > /etc/timezone && \
     # 创建必要目录并设置权限
     mkdir -p /app /home/appuser/.config/nuclei && \
-    chown -R appuser:nodejs /app /home/appuser/.config && \
+    chown -R appuser:nodejs /app /home/appuser && \
     # 清理缓存
-    rm -rf /var/cache/apk/* /tmp/* /var/tmp/* && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* && \
     # 验证安装
     node --version && \
     npm --version && \

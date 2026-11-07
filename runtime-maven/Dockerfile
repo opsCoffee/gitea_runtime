@@ -10,12 +10,14 @@ ARG BUILD_DATE
 ARG MAVEN_VERSION=3.9.16
 ARG MAVEN_SHA512=831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
 ARG MAVEN_DIST_BASE_URL=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven
+ARG NPM_VERSION=11.4.2
 FROM bellsoft/liberica-openjdk-debian:17
 
 ARG MAVEN_VERSION=3.9.16
 ARG MAVEN_SHA512=831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
 ARG MAVEN_DIST_BASE_URL=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven
-ARG GITEA_VERSION
+ARG NPM_VERSION=11.4.2
+ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
 # 使用 OCI 标准标签
@@ -31,15 +33,18 @@ LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
       org.opencontainers.image.url="https://git.httpx.online/kenyon/gitea-runtime"
 
 # 设置环境变量
-ENV LANG=en_US.UTF-8 \
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=en_US.UTF-8 \
     LANGUAGE=en_US.UTF-8 \
-    LC_ALL=en_US.UTF-8 \
+    LC_ALL=C.UTF-8 \
     TZ=Asia/Shanghai \
     PATH=$JAVA_HOME/bin:$PATH
 
 # 安装构建常用工具
 RUN set -e; \
-    apt-get update && apt-get install -y --no-install-recommends \
+    apt-get update && \
+    apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends \
       curl \
       git \
       bash \
@@ -67,8 +72,8 @@ RUN set -e; \
     && rm -f /tmp/maven.tar.gz \
     && apt-get update \
     && apt-get install -y --no-install-recommends nodejs \
-    && npm install -g npm@latest \
-    && apt-get clean && rm -rf /var/lib/apt/lists/* /root/.npm
+    && npm install -g "npm@${NPM_VERSION}" \
+    && apt-get clean && rm -rf /var/lib/apt/lists/* /root/.npm /tmp/* /var/tmp/*
 
 # 创建非 root 用户
 RUN groupadd -g 1001 maven && \

@@ -176,10 +176,6 @@ EOF
 EOF
             TEST_COMMAND=(mvn -q -DskipTests help:evaluate -Dexpression=project.artifactId -DforceStdout)
             ;;
-        claudecode)
-            mkdir -p "$TEMP_DIR/.git/hooks"
-            TEST_COMMAND=(install-claude-git-hook /workspace)
-            ;;
         *)
             error_exit "未为 runtime ${CURRENT_RUNTIME} 定义测试命令"
             ;;
