@@ -13,7 +13,7 @@ weight: 20
 2. **全面禁用 Alpine 基础镜像**：因 `musl` 兼容性与历史安全隐患全面淘汰 Alpine，统一采用 Debian Trixie Slim（`node:22.23.0-trixie-slim` / `debian:13-slim`）与 `bellsoft/liberica-openjdk-debian:17`。
 3. **禁止远程脚本管道直连执行**：严禁 `curl | sh`、`wget | bash` 等写法，所有外部二进制或安装脚本必须先落盘并执行 SHA256/SHA512 校验。
 4. **固定工具版本**：全局 `npm install -g` 与 `go install` 必须显式锁定版本号，避免构建漂移。
-5. **非 root 优先，特例显式记录**：除 `runtime-asustor` 为避免 Gitea Actions Runner 工作区权限中断而保留 `root` 外，其余 5 个运行时一律使用非 root 用户（UID/GID `1001`）。
+5. **全量非 root 运行**：全部 3 个现役运行时（`base` / `maven` / `latex`）一律使用统一非 root 用户 `appuser`（UID/GID `1001`），不再保留任何 `root` 特例。
 
 ## 跨仓协作原则
 

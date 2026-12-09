@@ -115,24 +115,15 @@ prepare_test_fixture() {
     TEST_COMMAND=()
 
     case "$CURRENT_RUNTIME" in
-        markdown)
+        base)
+            cat > "$TEMP_DIR/index.js" <<'EOF'
+console.log('base-runtime-ok');
+EOF
             cat > "$TEMP_DIR/sample.md" <<'EOF'
 # 示例标题
 
 这是一段用于测试 markdownlint-cli2 的最小 Markdown 文档。
 EOF
-            TEST_COMMAND=(markdownlint-cli2 sample.md)
-            ;;
-        latex)
-            cat > "$TEMP_DIR/document.tex" <<'EOF'
-\documentclass{article}
-\begin{document}
-Hello, LaTeX!
-\end{document}
-EOF
-            TEST_COMMAND=(bash -c 'cp /workspace/document.tex /tmp/document.tex && xelatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp /tmp/document.tex')
-            ;;
-        template)
             mkdir -p "$TEMP_DIR/templates"
             cat > "$TEMP_DIR/templates/sample.yaml" <<'EOF'
 id: sample-template
@@ -149,31 +140,26 @@ http:
         status:
           - 200
 EOF
-            TEST_COMMAND=(nuclei -validate -t templates)
-            ;;
-        asustor)
             cat > "$TEMP_DIR/script.py" <<'EOF'
-print("asustor-runtime-ok")
+print("base-python-ok")
 EOF
             cat > "$TEMP_DIR/verify.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+node index.js
+rsync --version >/dev/null
+markdownlint-cli2 sample.md
+nuclei -validate -t templates
+apkg-build --help >/dev/null
 curl --version >/dev/null
 jq --version
 zip --version >/dev/null
 unzip -v >/dev/null
 shellcheck --version
-apkg-build --help >/dev/null
 python3 script.py
 EOF
             chmod 0755 "$TEMP_DIR/verify.sh"
             TEST_COMMAND=(bash verify.sh)
-            ;;
-        base)
-            cat > "$TEMP_DIR/index.js" <<'EOF'
-console.log('base-runtime-ok');
-EOF
-            TEST_COMMAND=(bash -c "rsync --version >/dev/null && node index.js")
             ;;
         maven)
             cat > "$TEMP_DIR/pom.xml" <<'EOF'
@@ -187,6 +173,15 @@ EOF
 </project>
 EOF
             TEST_COMMAND=(bash -c 'java -version && node --version && npm --version && unzip -v >/dev/null && mvn -q -DskipTests help:evaluate -Dexpression=project.artifactId -DforceStdout')
+            ;;
+        latex)
+            cat > "$TEMP_DIR/document.tex" <<'EOF'
+\documentclass{article}
+\begin{document}
+Hello, LaTeX!
+\end{document}
+EOF
+            TEST_COMMAND=(bash -c 'cp /workspace/document.tex /tmp/document.tex && xelatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp /tmp/document.tex')
             ;;
         *)
             error_exit "未为 runtime ${CURRENT_RUNTIME} 定义测试命令"

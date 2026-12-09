@@ -46,5 +46,5 @@ flowchart LR
 
 ### 发布路径差异
 
-- **常规 5 个运行时（`markdown`、`asustor`、`template`、`base`、`maven`）**：`push-release` 阶段通过 `scripts/ci/push_release_image.sh` 执行 `docker buildx build --platform linux/amd64,linux/arm64 --push`，同时写入 `GITEA_VERSION=vYYYYMMDD` 与 `BUILD_DATE`，推送 `:vYYYYMMDD` 与 `:latest`。
-- **`latex` 运行时**：因 TinyTeX 编译与镜像体积较大，CI 发布阶段直接下载并复用 `build` 阶段已验证的 `linux/amd64` 制品 tar，核对 OCI `org.opencontainers.image.version` 与 `vYYYYMMDD` 一致后推送 `:vYYYYMMDD` 与 `:latest`。
+- **多架构运行时（`base`、`maven`）**：`push-release` 阶段通过 `docker/build-push-action@v6` 执行 `linux/amd64,linux/arm64` 多架构构建并启用 SBOM 与 SLSA provenance，同时写入 `GITEA_VERSION=vYYYYMMDD` 与 `BUILD_DATE`，推送 `:vYYYYMMDD` 与 `:latest`。
+- **`latex` 运行时**：因 TinyTeX 编译与镜像体积较大，CI 发布阶段直接下载并复用 `build` 阶段已验证的 `linux/amd64` 制品 tar，经 `scripts/ci/push_release_image.sh` 核对 OCI `org.opencontainers.image.version` 与 `vYYYYMMDD` 一致后推送 `:vYYYYMMDD` 与 `:latest`。

@@ -1,6 +1,6 @@
 ---
 title: 核心架构决策（ADR 账本）
-description: 记录项目已落地的 5 项核心架构决策、取舍背景与约束后果。
+description: 记录项目已落地的 6 项核心架构决策、取舍背景与约束后果。
 weight: 10
 ---
 
@@ -18,15 +18,15 @@ weight: 10
 - **决策**：全面淘汰 Alpine，Node.js 系运行时统一迁移至 `node:22.23.0-trixie-slim`（`runtime-latex` 构建阶段基于 `debian:13-slim`），Java 系使用 `bellsoft/liberica-openjdk-debian:17`，并在 `verify_dockerfile_safety.sh` 中对 `FROM ... alpine` 实施硬阻断。
 - **后果**：单镜像体积略高于 Alpine，但换取了 glibc 稳定性、一致的 `apt-get upgrade -y` 安全补丁链路与零 musl 兼容性排障成本。
 
-## ADR-003：`runtime-asustor` 保留 `root` 并内置零 Python 原生 Bash `apkg-build`
+## ADR-003：内置零 Python 原生 Bash `apkg-build`（原 `runtime-asustor` 的 `root` 特例已由 ADR-006 替代）
 
-- **状态**：已采纳（PR #2、PR #8、PR #11）
-- **背景**：Gitea Actions Runner 挂载工作区运行 ASUSTOR 打包脚本时，切换非 root 用户易触发工作区写权限中断；同时历史上依赖 Python 打包脚本存在依赖重、CRLF 换行污染和 BOM 导致 ADM 解析失败的问题。
+- **状态**：部分替代（`apkg-build` 长期保留；`root` 运行特例于 2026-12-09 由 ADR-006 废止）
+- **背景**：历史上依赖 Python 与 root 权限的 APKG 打包脚本存在依赖重、CRLF 换行污染和 BOM 导致 ADM 解析失败的问题；初期为避免 Runner 挂载目录写权限冲突，`runtime-asustor` 曾临时保留默认 `root` 运行。
 - **决策**：
-  1. `runtime-asustor` 保留默认 `root` 运行（全仓唯一特例）；
-  2. 在镜像内预置零 Python、零 root 依赖的原生 Bash 工具 `/usr/local/bin/apkg-build`（强制 LF 换行、拒绝 UTF-8 BOM、白名单 staging、`tar --numeric-owner --owner=0 --group=0` 及 ZIP+tar 自检）；
-  3. 补齐 `curl`（PR #11）、`jq`、`zip`、`unzip`、`shellcheck` 满足 `AsustorAppCentral/adm-apps` 的完整 CI 需求。
-- **后果**：既兼容既有 Runner 工作区权限，又可在任意普通用户容器环境中安全完成 APKG 2.0 打包。
+  1. 研发并预置零 Python、零 root 依赖的原生 Bash 工具 `/usr/local/bin/apkg-build`（强制 LF 换行、拒绝 UTF-8 BOM、白名单 staging、`tar --numeric-owner --owner=0 --group=0` 及 ZIP+tar 自检）；
+  2. 补齐 `curl`（PR #11）、`jq`、`zip`、`unzip`、`shellcheck` 满足 `AsustorAppCentral/adm-apps` 的完整 CI 需求；
+  3. 随着 6 → 3 收敛（ADR-006），`apkg-build` 与相关工具已迁入统一非 root 的 `runtime-base`。
+- **后果**：在普通非 root 容器用户下即可稳定产出确定性可重现的 APKG 2.0 安装包。
 
 ## ADR-004：多架构兼容与供应链安全强门禁
 
@@ -45,3 +45,13 @@ weight: 10
   - **提供方（镜像）**：CI 发布统一生成 UTC CalVer `vYYYYMMDD` 作为不可变标签与 OCI `org.opencontainers.image.version`（含 `latex` 单架构复用路径），并同步推送 `:latest`；
   - **消费者（下游）**：所有业务仓库统一引用 `:latest`，`vYYYYMMDD` 仅用于回滚与审计；
   - **仓库自身**：根目录 `VERSION`（当前 `1.0.0`）与 `scripts/runtimectl.sh version` 继续以 SemVer 管理工具链与仓库演进。
+
+## ADR-006：运行时 6 → 3 收敛与 `asustor` 去 root 降权
+
+- **状态**：已采纳（2026-12-09）
+- **背景**：原 6 个运行时中，`base`、`markdown`、`template`、`asustor` 均基于同一 `node:22.23.0-trixie-slim` 底座，存在大量重复 Debian 镜像层与每周 CI 矩阵构建开销；其中 `markdown` 在全实例 0 消费者，`base` 沿用历史遗留的 `nextjs` 用户名，`asustor` 作为唯一 `root` 特例扩大了容器权限面。
+- **决策**：
+  1. 将 `runtime-markdown`、`runtime-template`、`runtime-asustor` 统一并入三阶段构建的 `runtime-base`（`go-builder` 编译 `nuclei`/`generate-checksum`，`node-builder` 安装 `markdownlint-cli2`，`runtime` 阶段汇聚基础工具与 `/usr/local/bin/apkg-build`）；
+  2. 删除 `runtime-markdown/`、`runtime-template/`、`runtime-asustor/` 及对应 Bake/CI/结构测试定义，全仓 SSOT 收敛为 `SUPPORTED_RUNTIMES=(base maven latex)`；
+  3. 统一全仓 3 个镜像默认用户为非 root `appuser`（UID/GID `1001`），彻底消除 `nextjs` 命名漂移与 `root` 特例。
+- **后果**：CI 构建与 Trivy 扫描矩阵减半（6 → 3），共享基础层复用率提升，全仓达成 100% 非 root 运行基线；原 `asustor`/`template` 下游仓库可平滑迁移至 `gitea-runtime-base:latest`。

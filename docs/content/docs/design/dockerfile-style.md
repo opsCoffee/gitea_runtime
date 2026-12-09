@@ -11,16 +11,16 @@ weight: 20
 所有 `runtime-*/Dockerfile` 推荐按以下 12 段顺序组织：
 
 1. 文件头说明注释
-2. 顶层构建参数（仅放 `FROM` 所需 `ARG`）
-3. `FROM`（多阶段时显式声明 `AS builder` / `AS tex-builder`）
+2. 顶层构建参数（仅放 `FROM` 与多阶段共享 `ARG`）
+3. `FROM`（多阶段时显式声明 `AS go-builder` / `AS node-builder` / `AS tex-builder`）
 4. Stage 内重新声明该阶段使用的 `ARG`
 5. 10 项 OCI 标准 `LABEL`
 6. `ENV` 环境变量
 7. 依赖安装与缓存清理
 8. 文件复制（`COPY` / `COPY --from=...`）
-9. 用户与目录初始化
+9. 用户与目录初始化（统一 `appuser:1001`）
 10. `WORKDIR`
-11. `USER`（`runtime-asustor` 特例除外）
+11. `USER appuser`
 12. `HEALTHCHECK` 与 `CMD`
 
 ## 2. 构建参数（`ARG`）作用域规则
@@ -71,5 +71,4 @@ LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
 
 - 基础镜像类型与版本锁定方式（如 `runtime-maven` 使用 Liberica OpenJDK Debian 17）
 - 单阶段 vs 多阶段构建
-- 默认用户名与组名（如 `base` 使用 `nextjs:nodejs`，`asustor` 保留 `root`，其余使用 `appuser`）
-- 默认工作目录（`maven` 使用 `/workspace`，其余使用 `/app`）、`CMD` 与 `HEALTHCHECK` 具体探针命令
+- 默认工作目录（`maven` 使用 `/workspace`，`base`/`latex` 使用 `/app`）、`CMD` 与 `HEALTHCHECK` 具体探针命令

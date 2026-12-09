@@ -1,6 +1,6 @@
 ---
 title: 项目演进时间轴（2024–2026）
-description: 基于真实 git log 整理的关键里程碑与 PR #1–#11 演进记录。
+description: 基于真实 git log 整理的关键里程碑、PR #1–#11 与 6→3 收敛演进记录。
 weight: 10
 ---
 
@@ -17,17 +17,18 @@ weight: 10
 - **2025-09-23**（`9970fe3`）：新增 `runtime-maven`（Liberica JDK 17 + Maven + Node.js）。
 - **2025-12-24**（`947a53b`）：曾尝试引入 `runtime-claudecode`（后于 2026-11 正式下线）。
 
-## 2026：模块化收口、去 Alpine 与 PR #2–#11 供应链加固
+## 2026：模块化收口、去 Alpine、供应链加固与 6 → 3 收敛
 
 - **2026-03-28**（`ee2c0b8`、`9ae9987`）：完成脚本模块化重构，统一收口为 `scripts/runtimectl.sh` + `commands/` + `lib/` + `ci/`；统一 Dockerfile 标签与 8 段 H2 README 模板。
 - **2026-03-29**（`1ac6f7d`）：GitHub Actions 新增同分支并发取消（`concurrency`）。
 - **2026-06-22**（`d5da13a`、`b817676`、`09a3add`）：全量依赖升级；修复 Debian 13 废除 `gnupg2` 虚拟包问题（改用 `gnupg`）；适配 TeX Live 2026 将 `xetex`/`fontspec` 迁至 `collection-xetex`。
 - **2026-11-07**（`b4e907c`）：**全面去 Alpine**，统一迁移至 Debian 13 (`trixie-slim`)，正式移除 `runtime-claudecode`，加固 TinyTeX 与 Maven 校验链路。
 - **2026-12-09**（PR #2 ~ PR #11）：集中完成供应链与下游契约对齐：
-  - **PR #2 & PR #8**：`runtime-asustor` 新增零 Python、零 root 原生 Bash `apkg-build`，修复 `-prune` 目录清理、`app_version` LF 规范化与健康检查输出。
+  - **PR #2 & PR #8**：新增零 Python、零 root 原生 Bash `apkg-build`，修复 `-prune` 目录清理、`app_version` LF 规范化与健康检查输出。
   - **PR #3**：清理 `.agent` 过程目录，更新 `.gitignore` 与 `AGENTS.md`。
   - **PR #4 & PR #9**：全量修正 10 项 OCI 标签中的仓库名（`gitea_runtime`）与 `master` 文档链接，增强 `verify_dockerfile_safety.sh` 并排除 `.git` 扫描。
   - **PR #5**：`runtime-maven` 预装 `unzip`，支撑下游 `0xMonkey` Fat JAR Manifest 校验。
   - **PR #6**：`runtime-base` 预装 `rsync`，支撑下游 `kenyon/Posts` 部署同步。
   - **PR #7 & PR #10**：统一全量镜像（含 `latex` 单架构路径）发布版本标识为 UTC CalVer `vYYYYMMDD` + `:latest`。
-  - **PR #11**：`runtime-asustor` 预装 `curl` 并补充健康检查与测试校验。
+  - **PR #11**：补齐 `curl` 依赖并补充健康检查与测试校验。
+- **2026-12-09**（运行时 6 → 3 收敛）：将 `runtime-markdown`、`runtime-template`、`runtime-asustor` 统一并入三阶段构建的非 root `runtime-base`（`appuser:1001`），迁移 `apkg-build` 至 `runtime-base/apkg-build`，彻底告别 `nextjs` 命名漂移与 `root` 特例，全仓收敛为 `base` / `maven` / `latex` 三大运行时。

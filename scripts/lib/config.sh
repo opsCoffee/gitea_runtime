@@ -7,7 +7,7 @@ DEFAULT_REGISTRY_HOST="git.httpx.online"
 DEFAULT_REGISTRY_NAMESPACE="kenyon"
 DEFAULT_PLATFORMS="linux/amd64,linux/arm64"
 DEFAULT_TAG="latest"
-SUPPORTED_RUNTIMES=(markdown asustor template latex base maven)
+SUPPORTED_RUNTIMES=(base maven latex)
 
 runtime_supported() {
     local runtime_name="$1"

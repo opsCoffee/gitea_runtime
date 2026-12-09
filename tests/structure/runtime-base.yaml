@@ -29,6 +29,46 @@ commandTests:
     args: ["--version"]
     expectedOutput: ["curl "]
     exitCode: 0
+  - name: "markdownlint-cli2 available"
+    command: "markdownlint-cli2"
+    args: ["--version"]
+    expectedOutput: ["markdownlint-cli2"]
+    exitCode: 0
+  - name: "nuclei available"
+    command: "nuclei"
+    args: ["-version"]
+    exitCode: 0
+  - name: "generate-checksum available"
+    command: "generate-checksum"
+    args: ["-version"]
+    exitCode: 0
+  - name: "apkg-build available"
+    command: "apkg-build"
+    args: ["--help"]
+    exitCode: 0
+  - name: "jq available"
+    command: "jq"
+    args: ["--version"]
+    expectedOutput: ["jq-"]
+    exitCode: 0
+  - name: "shellcheck available"
+    command: "shellcheck"
+    args: ["--version"]
+    expectedOutput: ["ShellCheck"]
+    exitCode: 0
+  - name: "zip available"
+    command: "zip"
+    args: ["-v"]
+    exitCode: 0
+  - name: "unzip available"
+    command: "unzip"
+    args: ["-v"]
+    exitCode: 0
+  - name: "python3 available"
+    command: "python3"
+    args: ["--version"]
+    expectedOutput: ["Python 3"]
+    exitCode: 0
 
 fileExistenceTests:
   - name: "rsync binary"
@@ -37,8 +77,29 @@ fileExistenceTests:
   - name: "git binary"
     path: "/usr/bin/git"
     shouldExist: true
+  - name: "python symlink"
+    path: "/usr/bin/python"
+    shouldExist: true
+  - name: "markdownlint-cli2 binary"
+    path: "/usr/local/bin/markdownlint-cli2"
+    shouldExist: true
+  - name: "markdownlint-cli2.mjs symlink"
+    path: "/usr/local/bin/markdownlint-cli2.mjs"
+    shouldExist: true
+  - name: "nuclei binary"
+    path: "/usr/local/bin/nuclei"
+    shouldExist: true
+  - name: "generate-checksum binary"
+    path: "/usr/local/bin/generate-checksum"
+    shouldExist: true
+  - name: "apkg-build binary"
+    path: "/usr/local/bin/apkg-build"
+    shouldExist: true
   - name: "workdir /app"
     path: "/app"
+    shouldExist: true
+  - name: "nuclei config dir"
+    path: "/home/appuser/.config/nuclei"
     shouldExist: true
 
 metadataTest:
@@ -49,5 +110,7 @@ metadataTest:
       value: "C.UTF-8"
     - key: "LANG"
       value: "en_US.UTF-8"
+    - key: "PYTHONUNBUFFERED"
+      value: "1"
   workdir: "/app"
-  user: "nextjs"
+  user: "appuser"

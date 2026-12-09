@@ -13,7 +13,7 @@ hero:
     - words:
         - text: 标准化容器运行时与统一工具链
   lead: 为 Gitea Actions Runner 预装高频工具链，通过统一 CLI、静态安全门禁与 GitHub Actions 多架构发布，消除流水线冷启动与供应链漂移。
-  note: 6 个现役运行时 · 全面禁用 Alpine · CalVer vYYYYMMDD + latest 双标签发布
+  note: 3 个现役非 root 运行时 · 全面禁用 Alpine · CalVer vYYYYMMDD + latest 双标签发布
   note_icon: fa-solid fa-shield-halved
   actions:
     - label: 快速上手
@@ -32,9 +32,9 @@ metrics:
   eyebrow: 仓库基线
   title: 来自真实代码与构建链路的工程事实
   items:
-    - value: "6"
-      label: 现役运行时镜像
-      desc: markdown / asustor / template / latex / base / maven
+    - value: "3"
+      label: 现役非 root 运行时
+      desc: base / maven / latex（全量 appuser:1001）
     - value: "7"
       label: 统一 CLI 子命令
       desc: scripts/runtimectl.sh 收口构建、测试、安全与版本
@@ -55,7 +55,7 @@ cards:
       icon: fa-solid fa-compass
       url: docs/intent/
     - title: 02 架构（Architecture）
-      desc: 六大运行时矩阵、分层工具链、GitHub Actions 构建发布与安全边界。
+      desc: 三大运行时矩阵、分层工具链、GitHub Actions 构建发布与安全边界。
       icon: fa-solid fa-sitemap
       url: docs/architecture/
     - title: 03 设计（Design）
@@ -71,7 +71,7 @@ cards:
       icon: fa-solid fa-vial-circle-check
       url: docs/testing/
     - title: 06 历史（History）
-      desc: 2024–2026 真实演进时间轴、PR #1–#11 里程碑与优化踩坑账本。
+      desc: 2024–2026 真实演进时间轴、PR #1–#11 与 6→3 收敛里程碑账本。
       icon: fa-solid fa-clock-rotate-left
       url: docs/history/
 

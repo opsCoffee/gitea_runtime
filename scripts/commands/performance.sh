@@ -252,23 +252,14 @@ analyze_image_layers() {
 runtime_specific_suggestions() {
     local runtime_name="$1"
     case "$runtime_name" in
-        markdown)
-            echo "- 优化 Node.js 模块安装"
-            ;;
-        asustor)
-            echo "- 精简 Python 包安装"
-            ;;
-        template)
-            echo "- 优化 Go 二进制文件大小"
-            ;;
-        latex)
-            echo "- 进一步精简 TeX 发行版"
-            ;;
         base)
-            echo "- 复查默认 Node / npm 工具链是否过宽"
+            echo "- 定期复查合并后的 Node / Markdown / Nuclei / APKG 工具链体积与版本锁定"
             ;;
         maven)
             echo "- 继续固定 Node/npm 侧版本以提升可重现性"
+            ;;
+        latex)
+            echo "- 进一步精简 TeX 发行版"
             ;;
     esac
 }

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-APKG_BUILD="$REPO_ROOT/runtime-asustor/apkg-build"
+APKG_BUILD="$REPO_ROOT/runtime-base/apkg-build"
 TMP_DIR="$(mktemp -d)"
 
 cleanup() {

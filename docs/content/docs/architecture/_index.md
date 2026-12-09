@@ -1,7 +1,7 @@
 ---
 title: 02 架构（Architecture）
 linkTitle: 02 架构
-description: 六大运行时矩阵、分层脚本架构、GitHub Actions 构建发布链路与安全边界。
+description: 三大运行时矩阵、分层脚本架构、GitHub Actions 构建发布链路与安全边界。
 weight: 20
 ---
 
@@ -20,19 +20,16 @@ graph TB
     end
 
     subgraph "私有镜像仓库 git.httpx.online/kenyon"
-        E --> F["gitea-runtime-markdown"]
-        E --> G["gitea-runtime-asustor"]
-        E --> H["gitea-runtime-template"]
-        E --> I["gitea-runtime-latex"]
-        E --> J["gitea-runtime-base"]
-        E --> K["gitea-runtime-maven"]
+        E --> F["gitea-runtime-base"]
+        E --> G["gitea-runtime-maven"]
+        E --> H["gitea-runtime-latex"]
     end
 
     subgraph "下游 Gitea Runner 消费"
-        G --> L["AsustorAppCentral/adm-apps"]
-        H --> M["kenyon/MyTemplates"]
-        I --> N["kenyon/MyResume"]
-        J --> O["kenyon/MyDict & kenyon/Posts"]
-        K --> P["0xMonkey 组织 6 仓"]
+        F --> I["kenyon/MyDict & kenyon/Posts"]
+        F --> J["kenyon/MyTemplates"]
+        F --> K["AsustorAppCentral/adm-apps"]
+        G --> L["0xMonkey 组织 6 仓"]
+        H --> M["kenyon/MyResume"]
     end
 ```
