@@ -155,7 +155,18 @@ EOF
             cat > "$TEMP_DIR/script.py" <<'EOF'
 print("asustor-runtime-ok")
 EOF
-            TEST_COMMAND=(python3 script.py)
+            cat > "$TEMP_DIR/verify.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+jq --version
+zip --version >/dev/null
+unzip -v >/dev/null
+shellcheck --version
+apkg-build --help >/dev/null
+python3 script.py
+EOF
+            chmod 0755 "$TEMP_DIR/verify.sh"
+            TEST_COMMAND=(bash verify.sh)
             ;;
         base)
             cat > "$TEMP_DIR/index.js" <<'EOF'
