@@ -85,7 +85,7 @@ RUN set -eux; \
         amsfonts \
         geometry \
         fancyhdr \
-        graphicx \
+        graphics \
         xcolor \
         parskip \
         enumitem \
