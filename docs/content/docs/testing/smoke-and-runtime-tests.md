@@ -1,24 +1,36 @@
 ---
-title: 冒烟回归与镜像功能测试
-description: tests/smoke/runtimectl_smoke.sh 回归断言、apkg_build_test.sh 端到端校验与 runtimectl.sh test 容器功能验证。
+title: 冒烟回归、结构契约与镜像功能测试
+description: tests/smoke/runtimectl_smoke.sh、apkg_build_test.sh 端到端单测、container-structure-test 契约与 runtimectl.sh test 容器功能验证。
 weight: 20
 ---
 
-## 1. CLI 冒烟与回归测试（`runtimectl_smoke.sh`）
+## 1. CLI 冒烟与 `apkg-build` 端到端单测
 
-`bash ./tests/smoke/runtimectl_smoke.sh` 在 CI 首阶段与本地提交前运行，覆盖三类断言：
+在 CI 首阶段（`verify-config`）与本地 `just test` 中会自动运行两套无 Docker 依赖的自动化测试：
 
-- **正向冒烟**：顶层 `--help`、`build --help`、`version current`，以及 `build`、`test`、`security`、`performance`、`optimize`、`pipeline` 全部子命令的 `--dry-run` 路径。
-- **负向拦截**：校验未知子命令、非法平台名（`--platforms invalid`）、多 runtime 与 `--image-name` 混用必须返回非零退出码。
-- **历史缺陷防回归**：
-  - `optimize` 真实执行后不向工作树遗留 `runtime-*/Dockerfile.optimized`；
-  - `version changelog` 不重复残留 `## [未发布]` 章节标题；
-  - `performance.sh` 不使用已废弃的 Docker `.VirtualSize` 与 macOS 不兼容的 `date +%s%3N`；
-  - `pipeline.sh` 不执行宿主级 `docker builder prune -f`，且子步骤失败不静默返回 `0`。
+```bash
+just test
+# 等价于：
+bash ./tests/smoke/runtimectl_smoke.sh
+bash ./tests/smoke/apkg_build_test.sh
+```
 
-## 2. 容器功能测试（`runtimectl.sh test`）
+- **`runtimectl_smoke.sh`**：覆盖精简后 `runtimectl.sh` 的顶层 `--help`、`build` / `test` 子命令的 `--dry-run` 正向路径，以及未知子命令、非法平台名（`--platforms invalid`）、多 runtime 与 `--image-name` 混用等负向拦截。
+- **`apkg_build_test.sh`**：对 `runtime-base/apkg-build` 执行端到端单元测试，覆盖 CRLF 规范化、UTF-8 BOM 拒绝、`.git` 排除、白名单 staging、`tar --numeric-owner --owner=0 --group=0` 与 APKG 2.0 ZIP/tar 完整性自检。
 
-当修改任意 `runtime-*/Dockerfile` 或 `runtime-base/apkg-build` 后，必须进行针对性真机构建与容器内测试（并执行 `bash ./tests/smoke/apkg_build_test.sh`）：
+## 2. 镜像结构契约测试（`container-structure-test`）
+
+CI 的 `build` Job 在单平台本地构建完每个运行时镜像后，下载经 SHA256 校验的 `container-structure-test` 二进制并执行对应契约文件（`tests/structure/runtime-{base,maven,latex}.yaml`），校验预装命令、非 root 用户 `appuser:1001`、工作目录与关键文件存在性：
+
+```bash
+container-structure-test test \
+  --image git.httpx.online/kenyon/gitea-runtime-base:test-local \
+  --config tests/structure/runtime-base.yaml
+```
+
+## 3. 容器功能测试（`runtimectl.sh test`）
+
+当修改任意 `runtime-*/Dockerfile` 或 `runtime-base/apkg-build` 后，必须进行针对性真机构建与容器内测试：
 
 ```bash
 ./scripts/runtimectl.sh build --only <runtime> --platforms linux/amd64 --tag test-local

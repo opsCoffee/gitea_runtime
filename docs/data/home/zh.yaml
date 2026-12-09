@@ -6,13 +6,13 @@ sections:
 
 hero:
   align: center
-  eyebrow: kenyon/gitea_runtime · Debian Trixie Slim
+  eyebrow: kenyon/gitea_runtime v2.0.0 · Debian Trixie Slim
   title_lines:
     - words:
         - text: Gitea Runtime
     - words:
         - text: 标准化容器运行时与统一工具链
-  lead: 为 Gitea Actions Runner 预装高频工具链，通过统一 CLI、静态安全门禁与 GitHub Actions 多架构发布，消除流水线冷启动与供应链漂移。
+  lead: 为 Gitea Actions Runner 预装高频工具链，通过精简 CLI、justfile 门禁编排、container-structure-test 结构契约与 GitHub Actions 多架构发布，消除流水线冷启动与供应链漂移。
   note: 3 个现役非 root 运行时 · 全面禁用 Alpine · CalVer vYYYYMMDD + latest 双标签发布
   note_icon: fa-solid fa-shield-halved
   actions:
@@ -35,9 +35,9 @@ metrics:
     - value: "3"
       label: 现役非 root 运行时
       desc: base / maven / latex（全量 appuser:1001）
-    - value: "7"
-      label: 统一 CLI 子命令
-      desc: scripts/runtimectl.sh 收口构建、测试、安全与版本
+    - value: "2"
+      label: 精简 CLI 核心子命令
+      desc: scripts/runtimectl.sh 专注 build 与 test，开发门禁由 justfile 编排
     - value: "7"
       label: 静态安全门禁规则
       desc: verify_dockerfile_safety.sh 自动阻断高危写法
@@ -67,17 +67,17 @@ cards:
       icon: fa-solid fa-code
       url: docs/implementation/
     - title: 05 测试（Testing）
-      desc: 静态门禁校验、CLI 冒烟回归、容器功能测试与 Trivy 漏洞扫描。
+      desc: 静态门禁校验、冒烟与单测回归、container-structure-test 与 Trivy 扫描。
       icon: fa-solid fa-vial-circle-check
       url: docs/testing/
     - title: 06 历史（History）
-      desc: 2024–2026 真实演进时间轴、PR #1–#11 与 6→3 收敛里程碑账本。
+      desc: 2024–2026 真实演进时间轴、PR #1–#17 与 2.0.0 收敛里程碑账本。
       icon: fa-solid fa-clock-rotate-left
       url: docs/history/
 
 cta:
   title: 从一条本地校验命令开始
-  text: 运行静态门禁与 CLI 冒烟测试，或直接构建目标运行时镜像。
+  text: 运行 just lint / just test 静态与冒烟门禁，或直接构建目标运行时镜像。
   label: 查看快速上手
   url: docs/intent/quickstart/
   style: primary

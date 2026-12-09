@@ -70,9 +70,18 @@ jobs:
             runtime-maven/Dockerfile
             runtime-latex/Dockerfile
 
+      - name: Lint shell scripts with ShellCheck
+        run: |
+          find scripts tests/smoke -type f -name '*.sh' -print0 | xargs -0 shellcheck -x
+          shellcheck -x runtime-base/apkg-build
+
       - name: Run CLI smoke tests
         run: |
           bash ./tests/smoke/runtimectl_smoke.sh
+
+      - name: Run apkg-build unit tests
+        run: |
+          bash ./tests/smoke/apkg_build_test.sh
 
   build:
     needs: verify-config
@@ -92,8 +101,10 @@ jobs:
       - name: Get commit SHA and CalVer date tag
         id: get_sha
         run: |
-          echo "sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
-          echo "date_tag=v$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          {
+            echo "sha=${GITHUB_SHA:0:7}"
+            echo "date_tag=v$(date -u +%Y%m%d)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set image variables
         run: |
@@ -115,6 +126,15 @@ jobs:
           # 使用单平台构建并打短 SHA 临时标签，以便加载到本地 Docker daemon 完成测试与安全扫描；
           # 同步注入 CalVer vYYYYMMDD 作为 OCI GITEA_VERSION，确保单架构（latex）与多架构发布路径版本标识一致。
           GITEA_VERSION="${{ steps.get_sha.outputs.date_tag }}" bash ./scripts/runtimectl.sh build --only ${{ matrix.runtime }} --tag ${{ steps.get_sha.outputs.sha }} --platforms linux/amd64
+
+      - name: Run container-structure-test
+        run: |
+          CST_VERSION="v1.22.1"
+          CST_SHA256="fa35e89512a8978585f76cf41397956d2e3a30c62c2ad3fb857b1597074d14ca"
+          curl -fsSL "https://github.com/GoogleContainerTools/container-structure-test/releases/download/${CST_VERSION}/container-structure-test-linux-amd64" -o /tmp/container-structure-test
+          echo "${CST_SHA256}  /tmp/container-structure-test" | sha256sum -c -
+          chmod +x /tmp/container-structure-test
+          /tmp/container-structure-test test --image "$IMAGE_REF" --config "tests/structure/runtime-${{ matrix.runtime }}.yaml"
 
       - name: Export built image
         run: |
@@ -179,11 +199,11 @@ jobs:
         if: always()
         run: |
           if [ -f "$SARIF_FILE" ]; then
-            echo "sarif_exists=true" >> $GITHUB_OUTPUT
+            echo "sarif_exists=true" >> "$GITHUB_OUTPUT"
             echo "SARIF file found"
             ls -la "$SARIF_FILE"
           else
-            echo "sarif_exists=false" >> $GITHUB_OUTPUT
+            echo "sarif_exists=false" >> "$GITHUB_OUTPUT"
             echo "SARIF file not found"
             ls -la
           fi
@@ -223,9 +243,11 @@ jobs:
         run: |
           DATE_TAG="${{ needs.build.outputs.date_tag }}"
           DATE_TAG="${DATE_TAG:-v$(date -u +%Y%m%d)}"
-          echo "sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
-          echo "date_tag=${DATE_TAG}" >> "$GITHUB_OUTPUT"
-          echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
+          {
+            echo "sha=${GITHUB_SHA:0:7}"
+            echo "date_tag=${DATE_TAG}"
+            echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          } >> "$GITHUB_OUTPUT"
           echo "IMAGE_REPO=${{ env.REGISTRY }}/${{ env.REGISTRY_NAMESPACE }}/gitea-runtime-${{ matrix.runtime }}" >> "$GITHUB_ENV"
 
       # 下载已构建和测试过的镜像（仅单架构发布的 latex 需要复用 tar 制品）

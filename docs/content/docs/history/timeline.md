@@ -1,6 +1,6 @@
 ---
 title: 项目演进时间轴（2024–2026）
-description: 基于真实 git log 整理的关键里程碑、PR #1–#11 与 6→3 收敛演进记录。
+description: 基于真实 git log 整理的关键里程碑、PR #1–#17、6→3 收敛与 2.0.0 工具链演进记录。
 weight: 10
 ---
 
@@ -17,7 +17,7 @@ weight: 10
 - **2025-09-23**（`9970fe3`）：新增 `runtime-maven`（Liberica JDK 17 + Maven + Node.js）。
 - **2025-12-24**（`947a53b`）：曾尝试引入 `runtime-claudecode`（后于 2026-11 正式下线）。
 
-## 2026：模块化收口、去 Alpine、供应链加固与 6 → 3 收敛
+## 2026：模块化收口、去 Alpine、供应链加固与 2.0.0 收敛
 
 - **2026-03-28**（`ee2c0b8`、`9ae9987`）：完成脚本模块化重构，统一收口为 `scripts/runtimectl.sh` + `commands/` + `lib/` + `ci/`；统一 Dockerfile 标签与 8 段 H2 README 模板。
 - **2026-03-29**（`1ac6f7d`）：GitHub Actions 新增同分支并发取消（`concurrency`）。
@@ -31,4 +31,9 @@ weight: 10
   - **PR #6**：`runtime-base` 预装 `rsync`，支撑下游 `kenyon/Posts` 部署同步。
   - **PR #7 & PR #10**：统一全量镜像（含 `latex` 单架构路径）发布版本标识为 UTC CalVer `vYYYYMMDD` + `:latest`。
   - **PR #11**：补齐 `curl` 依赖并补充健康检查与测试校验。
-- **2026-12-09**（运行时 6 → 3 收敛）：将 `runtime-markdown`、`runtime-template`、`runtime-asustor` 统一并入三阶段构建的非 root `runtime-base`（`appuser:1001`），迁移 `apkg-build` 至 `runtime-base/apkg-build`，彻底告别 `nextjs` 命名漂移与 `root` 特例，全仓收敛为 `base` / `maven` / `latex` 三大运行时。
+- **2026-12-09**（PR #14 ~ PR #17 & `2.0.0` 里程碑）：
+  - **PR #14**：沉淀 `AGENTS.md`、仓库级技能 `.agents/skills/gitea-runtime-dev/SKILL.md` 并搭建自包含 Hugo + OINK 六维文档站。
+  - **PR #15**：新增声明式 `docker-bake.hcl`、Hadolint 门禁、`justfile` 与多架构 SBOM/SLSA Provenance 供应链证明。
+  - **PR #16**：加固 `apkg-build` 可重现打包并新增端到端单测 `tests/smoke/apkg_build_test.sh` 与 `container-structure-test` 契约文件。
+  - **PR #17（运行时 6 → 3 收敛）**：将 `runtime-markdown`、`runtime-template`、`runtime-asustor` 统一并入三阶段构建的非 root `runtime-base`（`appuser:1001`），迁移 `apkg-build` 至 `runtime-base/apkg-build`，全仓收敛为 `base` / `maven` / `latex` 三大运行时。
+  - **`2.0.0` 门禁与工具链收口**：CI 补齐 `shellcheck -x`、`apkg_build_test.sh` 与 `container-structure-test` 自动校验；对齐 `justfile` 目标；精简 `runtimectl.sh` 为 `build` / `test` 核心模型（归档清理冗余本地分析子命令与 `lib/report.sh`）；同步 `VERSION`（`2.0.0`）、`CHANGELOG.md` 与 OINK 文档站。
