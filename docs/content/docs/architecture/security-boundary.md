@@ -20,7 +20,7 @@ weight: 30
 
 - **基础镜像统一**：全部迁移至 Debian 13 (`trixie-slim`) 与 BellSoft Liberica OpenJDK Debian 17，每次构建均执行 `apt-get update && apt-get upgrade -y` 吸收最新安全补丁，并清理 `/var/lib/apt/lists/* /tmp/* /var/tmp/*`。
 - **外部制品校验**：
-  - `runtime-base` 在 `golang:1.26-trixie` 构建阶段以固定版本标签编译 `nuclei` 与 `generate-checksum`，在 `node:22.23.5-trixie-slim` 构建阶段安装固定版本 `markdownlint-cli2@0.24.0`，仅将编译产物与运行依赖复制至最终阶段；
+  - `runtime-base` 在 `golang:1.26-trixie` 构建阶段以固定版本标签编译 `nuclei` 与 `generate-checksum`，在 `node:22.23.5-trixie-slim` 构建阶段安装固定版本 `markdownlint-cli2@0.24.2`，仅将编译产物与运行依赖复制至最终阶段；
   - `runtime-maven` 下载 Apache Maven 发行包后强制执行 `sha512sum -c`，Node.js 通过显式 NodeSource GPG keyring 仓库安装并锁定 `npm@11.4.2`；
   - `runtime-latex` 下载 TinyTeX 安装脚本至本地临时文件，经 `sha256sum -c` 校验后再执行。
 - **构建上下文最小化**：根 `.dockerignore` 排除 `.git`、`.agent`、`.agents`、`docs`、`scripts`、`tests`，避免敏感文件或文档进入镜像层。
