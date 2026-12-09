@@ -1,0 +1,12 @@
+# Hadolint 静态门禁配置（适用于 runtime-*/Dockerfile）
+# 仅在 error 级别阻断 CI，同时保留全部安全红线告警（如 DL4006、DL3002、DL3025、DL3059）
+# 以便持续暴露改进项并严格拦截安全违规。
+failure-threshold: error
+
+ignored:
+  # DL3008: Debian 基础镜像采用 apt-get update && apt-get upgrade -y 获取最新安全补丁，
+  # 避免逐包锁死 apt 补丁版本号导致安全更新滞后或上游归档移除后构建失败。
+  - DL3008
+  # DL3018: 本仓库安全基线（verify_dockerfile_safety.sh）明确禁止 Alpine 基础镜像，
+  # apk 锁版本规则不适用。
+  - DL3018
