@@ -12,7 +12,7 @@
 | 默认用户 | `root` |
 | 工作目录 | `/app` |
 | 默认命令 | `sh` |
-| 关键工具 | `apkg-build`, `bash`, `jq`, `zip`, `unzip`, `shellcheck`, `python3`, `nodejs`, `npm`, `git` |
+| 关键工具 | `apkg-build`, `bash`, `curl`, `jq`, `zip`, `unzip`, `shellcheck`, `python3`, `nodejs`, `npm`, `git` |
 
 ## 构建
 
@@ -79,7 +79,7 @@ jobs:
 - 环境变量：`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`、`PYTHONUNBUFFERED`
 - APKG 工具链：`apkg-build`、`bash`、`jq`、`zip`、`unzip`、`shellcheck`
 - 兼容运行时：`python3`、`nodejs`、`npm`
-- 辅助工具：`git`、`tzdata`、`ca-certificates`
+- 辅助工具：`curl`、`git`、`tzdata`、`ca-certificates`
 
 ## 安全与维护
 
