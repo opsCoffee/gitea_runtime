@@ -12,7 +12,7 @@
 | 默认用户 | `nextjs` |
 | 工作目录 | `/app` |
 | 默认命令 | `node` |
-| 关键工具 | `node`, `npm`, `git`, `bash` |
+| 关键工具 | `node`, `npm`, `git`, `bash`, `rsync` |
 
 ## 构建
 
@@ -63,7 +63,7 @@ jobs:
 
 - 环境变量：`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`
 - 运行工具：`node`、`npm`
-- 辅助工具：`bash`、`curl`、`vim`、`git`、`openssh-client`
+- 辅助工具：`bash`、`curl`、`vim`、`git`、`openssh-client`、`rsync`
 
 ## 安全与维护
 
