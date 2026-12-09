@@ -185,7 +185,7 @@ EOF
   <version>1.0.0</version>
 </project>
 EOF
-            TEST_COMMAND=(mvn -q -DskipTests help:evaluate -Dexpression=project.artifactId -DforceStdout)
+            TEST_COMMAND=(bash -c 'unzip -v >/dev/null && mvn -q -DskipTests help:evaluate -Dexpression=project.artifactId -DforceStdout')
             ;;
         *)
             error_exit "未为 runtime ${CURRENT_RUNTIME} 定义测试命令"

@@ -52,6 +52,7 @@ RUN set -e; \
       gnupg \
       xz-utils \
       tar \
+      unzip \
       tzdata \
     && install -d -m 0755 /etc/apt/keyrings \
     && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
