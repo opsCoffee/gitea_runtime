@@ -6,9 +6,17 @@
 *.swo
 *~
 
-# Agent 过程与工作目录
+# Agent 过程与工作目录（放行仓库级技能目录 .agents/skills/）
 .agent/
-.agents/
+.agents/*
+!.agents/skills/
+!.agents/skills/**
+
+# OINK / Hugo 文档构建产物与本地缓存
+docs/public/
+docs/resources/
+docs/.hugo_build.lock
+docs/.hugo_cache/
 
 # 构建产物
 *.o

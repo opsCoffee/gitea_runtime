@@ -1,0 +1,83 @@
+sections:
+  - hero
+  - metrics
+  - cards
+  - cta
+
+hero:
+  align: center
+  eyebrow: kenyon/gitea_runtime · Debian Trixie Slim
+  title_lines:
+    - words:
+        - text: Gitea Runtime
+    - words:
+        - text: 标准化容器运行时与统一工具链
+  lead: 为 Gitea Actions Runner 预装高频工具链，通过统一 CLI、静态安全门禁与 GitHub Actions 多架构发布，消除流水线冷启动与供应链漂移。
+  note: 6 个现役运行时 · 全面禁用 Alpine · CalVer vYYYYMMDD + latest 双标签发布
+  note_icon: fa-solid fa-shield-halved
+  actions:
+    - label: 快速上手
+      url: docs/intent/quickstart/
+      icon: fa-solid fa-rocket
+      style: primary
+    - label: 浏览六维文档
+      url: docs/
+      style: ghost
+    - label: 仓库源码
+      url: https://git.httpx.online/kenyon/gitea_runtime
+      external: true
+      style: ghost
+
+metrics:
+  eyebrow: 仓库基线
+  title: 来自真实代码与构建链路的工程事实
+  items:
+    - value: "6"
+      label: 现役运行时镜像
+      desc: markdown / asustor / template / latex / base / maven
+    - value: "7"
+      label: 统一 CLI 子命令
+      desc: scripts/runtimectl.sh 收口构建、测试、安全与版本
+    - value: "7"
+      label: 静态安全门禁规则
+      desc: verify_dockerfile_safety.sh 自动阻断高危写法
+    - value: "10"
+      label: 标准 OCI 元数据标签
+      desc: 全量镜像统一校验仓库源码与文档链接
+
+cards:
+  eyebrow: 六维文档主线
+  title: 意图 · 架构 · 设计 · 实现 · 测试 · 历史
+  columns: 3
+  items:
+    - title: 01 意图（Intent）
+      desc: 项目愿景、冷启动与供应链痛点、核心工程红线与 5 分钟快速上手。
+      icon: fa-solid fa-compass
+      url: docs/intent/
+    - title: 02 架构（Architecture）
+      desc: 六大运行时矩阵、分层工具链、GitHub Actions 构建发布与安全边界。
+      icon: fa-solid fa-sitemap
+      url: docs/architecture/
+    - title: 03 设计（Design）
+      desc: 核心架构决策（ADR）、Dockerfile 风格规范、CalVer/SemVer 版本与 CLI 契约。
+      icon: fa-solid fa-drafting-compass
+      url: docs/design/
+    - title: 04 实现（Implementation）
+      desc: runtimectl.sh 模块拆解、多阶段构建、原生 Bash apkg-build 与 TinyTeX 多架构。
+      icon: fa-solid fa-code
+      url: docs/implementation/
+    - title: 05 测试（Testing）
+      desc: 静态门禁校验、CLI 冒烟回归、容器功能测试与 Trivy 漏洞扫描。
+      icon: fa-solid fa-vial-circle-check
+      url: docs/testing/
+    - title: 06 历史（History）
+      desc: 2024–2026 真实演进时间轴、PR #1–#11 里程碑与优化踩坑账本。
+      icon: fa-solid fa-clock-rotate-left
+      url: docs/history/
+
+cta:
+  title: 从一条本地校验命令开始
+  text: 运行静态门禁与 CLI 冒烟测试，或直接构建目标运行时镜像。
+  label: 查看快速上手
+  url: docs/intent/quickstart/
+  style: primary

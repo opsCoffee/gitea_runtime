@@ -12,7 +12,7 @@
 | 默认用户 | `appuser` |
 | 工作目录 | `/app` |
 | 默认命令 | `bash` |
-| 关键工具 | `nuclei`, `generate-checksum` |
+| 关键工具 | `nuclei`, `generate-checksum`, `node`, `npm`, `git` |
 
 ## 构建
 
@@ -52,12 +52,12 @@ jobs:
 
 ## 预装工具与环境
 
-- 环境变量：`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`
-- 运行工具：`nuclei`、`generate-checksum`
-- 辅助工具：`bash`、`curl`、`git`、`python3`、`tree`
+- 环境变量：`DEBIAN_FRONTEND`、`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`
+- 运行工具：`nuclei`（`v3.9.0`）、`generate-checksum`、`node`、`npm`
+- 辅助工具：`bash`、`curl`、`dos2unix`、`git`、`python3`、`python3-pip`、`tree`、`tzdata`、`ca-certificates`
 
 ## 安全与维护
 
 - 以非 root 用户 `appuser` 运行
-- 采用多阶段构建，仅复制最终需要的二进制
-- Dockerfile 风格维护遵循 [docs/DOCKERFILE_STYLE.md](../docs/DOCKERFILE_STYLE.md)
+- 采用多阶段构建（`golang:1.26-trixie` 编译并锁定版本），仅复制最终需要的二进制
+- Dockerfile 风格维护遵循 [Dockerfile 风格规范](../docs/content/docs/design/dockerfile-style.md)

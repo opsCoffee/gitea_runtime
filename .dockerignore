@@ -1,9 +1,11 @@
-# 版本控制
+# 版本控制与过程目录
 .git
 .gitignore
 .agent
+.agents
 
 # 文档和说明文件
+docs
 README.md
 */README.md
 *.md

@@ -12,7 +12,7 @@
 | 默认用户 | `appuser` |
 | 工作目录 | `/app` |
 | 默认命令 | `bash` |
-| 关键工具 | `markdownlint-cli2`, `node`, `python3` |
+| 关键工具 | `markdownlint-cli2`, `node`, `npm`, `python3` |
 
 ## 构建
 
@@ -52,12 +52,12 @@ jobs:
 
 ## 预装工具与环境
 
-- 环境变量：`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`
-- 运行工具：`markdownlint-cli2`、`node`、`python3`
-- 辅助工具：`bash`、`curl`、`git`、`vim`、`dos2unix`、`perl`
+- 环境变量：`DEBIAN_FRONTEND`、`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`
+- 运行工具：`markdownlint-cli2`（`0.24.0`）、`node`、`npm`、`python3`（含 `python` 软链）
+- 辅助工具：`bash`、`curl`、`git`、`vim`、`dos2unix`、`perl`、`tzdata`、`ca-certificates`
 
 ## 安全与维护
 
 - 以非 root 用户 `appuser` 运行
-- 安装链路不再使用远程脚本管道直连执行
-- Dockerfile 风格维护遵循 [docs/DOCKERFILE_STYLE.md](../docs/DOCKERFILE_STYLE.md)
+- 采用多阶段构建并锁定 `markdownlint-cli2` 版本，完整保留 `markdownlint-cli2.mjs` 入口软链
+- Dockerfile 风格维护遵循 [Dockerfile 风格规范](../docs/content/docs/design/dockerfile-style.md)
