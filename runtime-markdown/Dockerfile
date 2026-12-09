@@ -2,21 +2,15 @@
 # Gitea Runtime: Markdown 格式化运行时
 # =================================================================
 
-# 构建参数
+# 构建参数（用于多阶段 FROM）
 ARG NODE_VERSION=22.23.0
-ARG MARKDOWNLINT_CLI2_VERSION=0.24.0
-ARG GITEA_VERSION=dev
-ARG BUILD_DATE
 
 # =================================================================
 # 第一阶段：构建阶段
 # =================================================================
 FROM node:${NODE_VERSION}-trixie-slim AS builder
 
-ARG NODE_VERSION=22.23.0
 ARG MARKDOWNLINT_CLI2_VERSION=0.24.0
-ARG GITEA_VERSION=dev
-ARG BUILD_DATE
 
 # 设置环境变量
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -26,7 +20,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Asia/Shanghai
 
 # 安装固定版本的全局 npm 包
-RUN npm install -g "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" && \
+RUN set -eux; \
+    npm install -g "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" && \
     rm -rf /root/.npm /tmp/*
 
 # =================================================================
@@ -34,8 +29,6 @@ RUN npm install -g "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" && \
 # =================================================================
 FROM node:${NODE_VERSION}-trixie-slim
 
-ARG NODE_VERSION=22.23.0
-ARG MARKDOWNLINT_CLI2_VERSION=0.24.0
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
@@ -85,7 +78,8 @@ COPY --from=builder /usr/local/bin/markdownlint-cli2 /usr/local/bin/
 RUN ln -sf /usr/local/lib/node_modules/markdownlint-cli2/markdownlint-cli2.mjs /usr/local/bin/markdownlint-cli2.mjs
 
 # 创建非 root 用户
-RUN groupadd -g 1001 nodejs && \
+RUN set -eux; \
+    groupadd -g 1001 nodejs && \
     useradd -r -m -u 1001 -g nodejs appuser && \
     mkdir -p /app && \
     chown -R appuser:nodejs /app

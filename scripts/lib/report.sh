@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 if [[ -n "${GITEA_RUNTIME_REPORT_SH_LOADED:-}" ]]; then
     return 0
