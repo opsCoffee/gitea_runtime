@@ -24,8 +24,11 @@ ln -sfn "$TINYTEX_ARCH_BIN" "$HOME/.TinyTeX/bin/default"
 
 最终运行阶段的 `ENV PATH` 只需固定指向 `/usr/local/TinyTeX/bin/default:$PATH`，即可透明兼容 `linux/amd64` 与 `linux/arm64`。
 
-## 3. Debian 13 与 TeX Live 2026 关键适配
+## 3. Debian 13、TeX Live 2026 适配与分层瘦身
 
 - **`gnupg2` -> `gnupg`**（提交 `b817676`）：Debian 13 已废除 `gnupg2` 虚拟包名，构建依赖统一改为 `gnupg`（同时保留 `xz-utils` 供 TinyTeX 官方安装器解压）。
-- **`xetex`/`fontspec` -> `collection-xetex`**（提交 `09a3add`）：TeX Live 2026 将 `xetex` 归入 `collection-xetex`，单独 `tlmgr install xetex` 会失败，因此统一安装 `collection-xetex` 并配合 `xecjk`、`ctex` 与 `fonts-noto-cjk` 完成中文编译支持。
-- **体积瘦身**：通过 `tlmgr option autobackup 0 / docfiles 0 / srcfiles 0` 与构建末段清理 `texmf-dist/doc`、`source`、`tlpkg/backups`，显著压缩最终拷贝体积。
+- **精准宏包集替代 `collection-xetex`**（PR #22 / PR #27）：TeX Live 中 `graphicx.sty` 属于 `graphics` 包；`collection-xetex` 会拉取 48+ 个无关多语种与日文引擎（`ptex`/`uptex`）导致镜像膨胀至 580 MB 以上。现改为单次批量安装精准包集 `latex-bin`、`xetex`、`fontspec`、`iftex`、`booktabs`、`tools`（含 `tabularx`）、`graphics`、`xecjk`、`ctex` 等，兼顾中文简历编译与体积控制。
+- **无重复权限层与 Cloudflare 100 MB 单层治理**（PR #26 / PR #27）：
+  - 通过 `tlmgr option autobackup 0 / docfiles 0 / srcfiles 0` 并清理 `doc`/`source`/`backups`/`temp`；
+  - 在 `tex-builder` 阶段将 `TinyTeX` 拆分为 `core`、`bin`、`tex`、`fonts` 4 个子树，并将 `fonts-noto-cjk` 按 `Sans` 与其余字重拆分为 2 个子树；
+  - 运行阶段使用 `COPY --chown=appuser:nodejs` 分层复制并执行 `fc-cache -f`，彻底消除原先 `COPY` + `RUN chown -R` 导致的双倍层复制，确保每个压缩层稳定低于 Cloudflare 100 MB 上传上限（避免 `413 Payload Too Large`）。

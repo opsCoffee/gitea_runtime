@@ -41,11 +41,11 @@ weight: 20
 ```mermaid
 flowchart LR
     A["1. verify-config\n配置/安全/Hadolint/ShellCheck + 冒烟与 apkg 单测"] --> B["2. build 矩阵\n单平台 amd64 构建 + container-structure-test + 导出 tar"]
-    B --> C["3. test 矩阵\n加载 tar + runtimectl test + Trivy SARIF"]
-    C --> D["4. push-release (仅主分支 push)\n多架构 buildx push (SBOM/Provenance) / latex 复用 tar 推送"]
+    B --> C["3. test 矩阵\n加载 tar + runtimectl test + Trivy 双轨扫描"]
+    C --> D["4. push-release (主分支/v*标签/定时)\nQEMU + 多架构 buildx push (SBOM/Provenance) / latex 复用 tar 推送"]
 ```
 
 ### 发布路径差异
 
-- **多架构运行时（`base`、`maven`）**：`push-release` 阶段通过 `docker/build-push-action@v6` 执行 `linux/amd64,linux/arm64` 多架构构建并启用 SBOM 与 SLSA provenance，同时写入 `GITEA_VERSION=vYYYYMMDD` 与 `BUILD_DATE`，推送 `:vYYYYMMDD` 与 `:latest`。
+- **多架构运行时（`base`、`maven`）**：`push-release` 阶段先执行 `docker/setup-qemu-action@v4` 注册 `arm64` 模拟器并开启 `fail-fast: false`，再通过 `docker/build-push-action@v6` 执行 `linux/amd64,linux/arm64` 多架构构建、附加 SBOM 与 SLSA provenance，写入 `GITEA_VERSION=vYYYYMMDD` 与 `BUILD_DATE`，推送 `:vYYYYMMDD` 与 `:latest`（支持主分支 push、`v*` 标签与每周定时触发）。
 - **`latex` 运行时**：因 TinyTeX 编译与镜像体积较大，CI 发布阶段直接下载并复用 `build` 阶段已验证的 `linux/amd64` 制品 tar，经 `scripts/ci/push_release_image.sh` 核对 OCI `org.opencontainers.image.version` 与 `vYYYYMMDD` 一致后推送 `:vYYYYMMDD` 与 `:latest`。
