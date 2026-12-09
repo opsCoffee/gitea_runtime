@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 if [[ -n "${GITEA_RUNTIME_RUNTIME_SH_LOADED:-}" ]]; then
     return 0
@@ -6,6 +6,7 @@ fi
 GITEA_RUNTIME_RUNTIME_SH_LOADED=1
 
 SCRIPT_DIR_RUNTIME_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT_RUNTIME_LIB="$(cd "$SCRIPT_DIR_RUNTIME_LIB/../.." && pwd)"
 # shellcheck disable=SC1091
 # shellcheck source=./config.sh
 source "$SCRIPT_DIR_RUNTIME_LIB/config.sh"
@@ -97,7 +98,7 @@ resolve_target_runtimes() {
 
 runtime_context_dir() {
     local runtime_name="$1"
-    echo "./runtime-${runtime_name}"
+    echo "${REPO_ROOT_RUNTIME_LIB}/runtime-${runtime_name}"
 }
 
 runtime_image_name() {

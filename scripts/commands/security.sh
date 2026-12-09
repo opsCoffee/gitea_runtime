@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 set -euo pipefail
 
@@ -23,7 +23,7 @@ GENERATE_BASELINE=false
 COMPARE_BASELINE=false
 DRY_RUN=false
 TARGET_RUNTIMES=()
-SCAN_TOOLS=(trivy grype docker-scout)
+SCAN_TOOLS=(trivy)
 
 show_help() {
     cat <<EOF
@@ -37,7 +37,7 @@ show_help() {
   -d, --report-dir    设置报告输出目录 (默认: $REPORT_DIR)
   --tag TAG           指定镜像标签 (默认: $DEFAULT_TAG)
   --severity LEVELS   设置严重性级别 (默认: $SEVERITY_LEVELS)
-  --tools TOOLS       指定扫描工具，支持 trivy,grype,docker-scout
+  --tools TOOLS       指定扫描工具，支持 trivy,grype (默认: trivy)
   --only RUNTIMES     仅扫描指定 runtime，支持逗号分隔多个值
   --baseline          生成基线报告
   --compare           与基线报告比较
@@ -111,7 +111,7 @@ validate_scan_tools() {
 
     for tool in "${SCAN_TOOLS[@]}"; do
         case "$tool" in
-            trivy|grype|docker-scout)
+            trivy|grype)
                 ;;
             *)
                 error_exit "不支持的扫描工具: ${tool}"
@@ -127,25 +127,16 @@ check_scan_tools() {
     for tool in "${SCAN_TOOLS[@]}"; do
         case "$tool" in
             trivy)
-                if command -v trivy >/dev/null 2>&1 || docker image inspect aquasec/trivy:latest >/dev/null 2>&1; then
-                    available_tools+=("$tool")
-                else
+                if ! command -v trivy >/dev/null 2>&1 && ! docker image inspect aquasec/trivy:latest >/dev/null 2>&1; then
                     log_warn "⚠️  Trivy 不可用，将在需要时尝试使用 Docker 运行"
-                    available_tools+=("$tool")
                 fi
+                available_tools+=("$tool")
                 ;;
             grype)
                 if command -v grype >/dev/null 2>&1; then
                     available_tools+=("$tool")
                 else
                     log_warn "⚠️  Grype 不可用，跳过"
-                fi
-                ;;
-            docker-scout)
-                if docker scout version >/dev/null 2>&1; then
-                    available_tools+=("$tool")
-                else
-                    log_warn "⚠️  Docker Scout 不可用，跳过"
                 fi
                 ;;
         esac
@@ -157,41 +148,50 @@ check_scan_tools() {
     fi
 }
 
-tool_report_prefix() {
-    local tool="$1"
-    case "$tool" in
-        docker-scout) echo "scout" ;;
-        *) echo "$tool" ;;
-    esac
+render_trivy_text_summary() {
+    local json_file="$1"
+    local txt_file="$2"
+
+    [[ -f "$json_file" ]] || return 0
+
+    {
+        printf '%-10s %-20s %-24s %-18s %-18s\n' "SEVERITY" "VULNERABILITY" "PACKAGE" "INSTALLED" "FIXED"
+        printf '%-10s %-20s %-24s %-18s %-18s\n' "--------" "-------------" "-------" "---------" "-----"
+        jq -r '
+            .Results[]? | .Vulnerabilities[]? |
+            [
+                (.Severity // "UNKNOWN"),
+                (.VulnerabilityID // "-"),
+                (.PkgName // "-"),
+                (.InstalledVersion // "-"),
+                (.FixedVersion // "-")
+            ] | @tsv
+        ' "$json_file" 2>/dev/null | while IFS=$'\t' read -r severity vuln_id pkg installed fixed; do
+            printf '%-10s %-20s %-24s %-18s %-18s\n' "$severity" "$vuln_id" "$pkg" "$installed" "$fixed"
+        done
+    } > "$txt_file"
 }
 
 scan_with_trivy() {
     local image_ref="$1"
     local output_dir="$2"
     local runtime_name="$3"
+    local json_file="$output_dir/trivy-gitea-runtime-${runtime_name}.json"
+    local txt_file="$output_dir/trivy-gitea-runtime-${runtime_name}.txt"
 
     if command -v trivy >/dev/null 2>&1; then
         trivy image --format json --severity "$SEVERITY_LEVELS" \
-            --output "$output_dir/trivy-gitea-runtime-${runtime_name}.json" "$image_ref"
-        trivy image --format table --severity "$SEVERITY_LEVELS" \
-            --output "$output_dir/trivy-gitea-runtime-${runtime_name}.txt" "$image_ref"
-        trivy image --format sarif --severity "$SEVERITY_LEVELS" \
-            --output "$output_dir/trivy-gitea-runtime-${runtime_name}.sarif" "$image_ref"
-        return
+            --output "$json_file" "$image_ref"
+    else
+        local abs_output_dir
+        abs_output_dir="$(cd "$output_dir" && pwd)"
+        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$abs_output_dir:/output" aquasec/trivy:latest \
+            image --format json --severity "$SEVERITY_LEVELS" \
+            --output "/output/trivy-gitea-runtime-${runtime_name}.json" "$image_ref"
     fi
 
-    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-        -v "$output_dir:/output" aquasec/trivy:latest \
-        image --format json --severity "$SEVERITY_LEVELS" \
-        --output "/output/trivy-gitea-runtime-${runtime_name}.json" "$image_ref"
-    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-        -v "$output_dir:/output" aquasec/trivy:latest \
-        image --format table --severity "$SEVERITY_LEVELS" \
-        --output "/output/trivy-gitea-runtime-${runtime_name}.txt" "$image_ref"
-    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-        -v "$output_dir:/output" aquasec/trivy:latest \
-        image --format sarif --severity "$SEVERITY_LEVELS" \
-        --output "/output/trivy-gitea-runtime-${runtime_name}.sarif" "$image_ref"
+    render_trivy_text_summary "$json_file" "$txt_file"
 }
 
 scan_with_grype() {
@@ -203,13 +203,23 @@ scan_with_grype() {
     grype "$image_ref" -o table > "$output_dir/grype-gitea-runtime-${runtime_name}.txt"
 }
 
-scan_with_docker_scout() {
-    local image_ref="$1"
-    local output_dir="$2"
-    local runtime_name="$3"
+count_severities() {
+    local tool="$1"
+    local json_file="$2"
+    local jq_expr
 
-    docker scout cves --format json "$image_ref" > "$output_dir/scout-gitea-runtime-${runtime_name}.json"
-    docker scout cves "$image_ref" > "$output_dir/scout-gitea-runtime-${runtime_name}.txt"
+    if [[ "$tool" == "trivy" ]]; then
+        jq_expr='[.Results[]?.Vulnerabilities[]? | .Severity | ascii_upcase]'
+    else
+        jq_expr='[.matches[]? | .vulnerability.severity | ascii_upcase]'
+    fi
+
+    jq -r "${jq_expr} | [
+        ([.[] | select(. == \"CRITICAL\")] | length),
+        ([.[] | select(. == \"HIGH\")] | length),
+        ([.[] | select(. == \"MEDIUM\")] | length),
+        ([.[] | select(. == \"LOW\")] | length)
+    ] | @tsv" "$json_file" 2>/dev/null || printf '0\t0\t0\t0\n'
 }
 
 generate_image_summary() {
@@ -223,51 +233,24 @@ generate_image_summary() {
         "# ${runtime_name} 镜像安全扫描汇总" \
         "扫描时间: $(date)" \
         "镜像: ${image_ref}" \
-        ""
-    report_append_lines "$summary_file" \
+        "" \
         "## 漏洞统计" \
         "" \
         "| 扫描工具 | 严重 | 高危 | 中危 | 低危 | 总计 |" \
         "|----------|------|------|------|------|------|"
 
     for tool in "${SCAN_TOOLS[@]}"; do
-        local json_file
-        json_file="$report_dir/$(tool_report_prefix "$tool")-gitea-runtime-${runtime_name}.json"
-        if [[ ! -f "$json_file" ]]; then
-            continue
-        fi
+        local json_file="$report_dir/${tool}-gitea-runtime-${runtime_name}.json"
+        local critical high medium low label
+        [[ -f "$json_file" ]] || continue
 
-        case "$tool" in
-            trivy)
-                local critical
-                local high
-                local medium
-                local low
-                critical=$(jq -r '[.Results[]?.Vulnerabilities[]? | select(.Severity=="CRITICAL")] | length' "$json_file" 2>/dev/null || echo "0")
-                high=$(jq -r '[.Results[]?.Vulnerabilities[]? | select(.Severity=="HIGH")] | length' "$json_file" 2>/dev/null || echo "0")
-                medium=$(jq -r '[.Results[]?.Vulnerabilities[]? | select(.Severity=="MEDIUM")] | length' "$json_file" 2>/dev/null || echo "0")
-                low=$(jq -r '[.Results[]?.Vulnerabilities[]? | select(.Severity=="LOW")] | length' "$json_file" 2>/dev/null || echo "0")
-                report_append_line "$summary_file" "| Trivy | $critical | $high | $medium | $low | $((critical + high + medium + low)) |"
-                ;;
-            grype)
-                local critical
-                local high
-                local medium
-                local low
-                critical=$(jq -r '[.matches[] | select(.vulnerability.severity=="Critical")] | length' "$json_file" 2>/dev/null || echo "0")
-                high=$(jq -r '[.matches[] | select(.vulnerability.severity=="High")] | length' "$json_file" 2>/dev/null || echo "0")
-                medium=$(jq -r '[.matches[] | select(.vulnerability.severity=="Medium")] | length' "$json_file" 2>/dev/null || echo "0")
-                low=$(jq -r '[.matches[] | select(.vulnerability.severity=="Low")] | length' "$json_file" 2>/dev/null || echo "0")
-                report_append_line "$summary_file" "| Grype | $critical | $high | $medium | $low | $((critical + high + medium + low)) |"
-                ;;
-            docker-scout)
-                report_append_line "$summary_file" "| Docker Scout | N/A | N/A | N/A | N/A | N/A |"
-                ;;
-        esac
+        IFS=$'\t' read -r critical high medium low <<< "$(count_severities "$tool" "$json_file")"
+        label=$([[ "$tool" == "trivy" ]] && echo "Trivy" || echo "Grype")
+        report_append_line "$summary_file" "| ${label} | ${critical} | ${high} | ${medium} | ${low} | $((critical + high + medium + low)) |"
     done
 
-    report_append_blank "$summary_file"
     report_append_lines "$summary_file" \
+        "" \
         "## 修复建议" \
         "" \
         "1. **立即修复严重和高危漏洞**" \
@@ -279,13 +262,11 @@ generate_image_summary() {
         ""
 
     for tool in "${SCAN_TOOLS[@]}"; do
-        local prefix
-        prefix="$(tool_report_prefix "$tool")"
-        if [[ -f "$report_dir/${prefix}-gitea-runtime-${runtime_name}.txt" ]]; then
-            report_append_line "$summary_file" "- [$tool 文本报告](${prefix}-gitea-runtime-${runtime_name}.txt)"
+        if [[ -f "$report_dir/${tool}-gitea-runtime-${runtime_name}.txt" ]]; then
+            report_append_line "$summary_file" "- [$tool 文本报告](${tool}-gitea-runtime-${runtime_name}.txt)"
         fi
-        if [[ -f "$report_dir/${prefix}-gitea-runtime-${runtime_name}.json" ]]; then
-            report_append_line "$summary_file" "- [$tool JSON 报告](${prefix}-gitea-runtime-${runtime_name}.json)"
+        if [[ -f "$report_dir/${tool}-gitea-runtime-${runtime_name}.json" ]]; then
+            report_append_line "$summary_file" "- [$tool JSON 报告](${tool}-gitea-runtime-${runtime_name}.json)"
         fi
     done
 }
@@ -323,9 +304,6 @@ scan_runtime() {
             grype)
                 scan_with_grype "$image_ref" "$image_report_dir" "$runtime_name"
                 ;;
-            docker-scout)
-                scan_with_docker_scout "$image_ref" "$image_report_dir" "$runtime_name"
-                ;;
         esac
     done
 
@@ -337,19 +315,18 @@ generate_baseline() {
     local baseline_data
     local runtime_name
 
-    baseline_data="{\"timestamp\":\"$(date -Iseconds)\",\"images\":{}}"
+    baseline_data="{\"timestamp\":\"$(date -u +'%Y-%m-%dT%H:%M:%SZ')\",\"images\":{}}"
     for runtime_name in "${TARGET_RUNTIMES[@]}"; do
         local trivy_json="$REPORT_DIR/$runtime_name/trivy-gitea-runtime-${runtime_name}.json"
         local vuln_count
-        if [[ ! -f "$trivy_json" ]]; then
-            continue
-        fi
+        [[ -f "$trivy_json" ]] || continue
 
         vuln_count=$(jq -r '[.Results[]?.Vulnerabilities[]?] | length' "$trivy_json" 2>/dev/null || echo "0")
-        baseline_data=$(echo "$baseline_data" | jq --arg runtime "$runtime_name" --arg count "$vuln_count" '.images[$runtime] = {"vulnerability_count": ($count | tonumber)}')
+        baseline_data=$(jq --arg runtime "$runtime_name" --arg count "$vuln_count" \
+            '.images[$runtime] = {"vulnerability_count": ($count | tonumber)}' <<< "$baseline_data")
     done
 
-    echo "$baseline_data" > "$baseline_file"
+    printf '%s\n' "$baseline_data" > "$baseline_file"
     log_success "✅ 基线报告已保存: $baseline_file"
 }
 
@@ -371,13 +348,10 @@ compare_with_baseline() {
         "|------|------------|------------|------|------|"
 
     for runtime_name in "${TARGET_RUNTIMES[@]}"; do
-        local baseline_count
-        local current_count=0
+        local baseline_count current_count=0 change trend="→"
         local trivy_json="$REPORT_DIR/$runtime_name/trivy-gitea-runtime-${runtime_name}.json"
-        local change
-        local trend="→"
 
-        baseline_count=$(jq -r ".images.${runtime_name}.vulnerability_count // 0" "$baseline_file" 2>/dev/null || echo "0")
+        baseline_count=$(jq -r --arg runtime "$runtime_name" '.images[$runtime].vulnerability_count // 0' "$baseline_file" 2>/dev/null || echo "0")
         if [[ -f "$trivy_json" ]]; then
             current_count=$(jq -r '[.Results[]?.Vulnerabilities[]?] | length' "$trivy_json" 2>/dev/null || echo "0")
         fi
@@ -404,8 +378,7 @@ generate_overall_summary() {
         "扫描时间: $(date)" \
         "使用的扫描工具: ${SCAN_TOOLS[*]}" \
         "严重性级别: $SEVERITY_LEVELS" \
-        ""
-    report_append_lines "$summary_file" \
+        "" \
         "## 镜像扫描状态" \
         "" \
         "| 镜像 | 状态 | 报告 |" \
@@ -416,14 +389,14 @@ generate_overall_summary() {
         if [[ -f "$runtime_summary" ]]; then
             report_append_line "$summary_file" "| $(runtime_image_name "$runtime_name") | ✅ | [$runtime_name/summary.md]($runtime_name/summary.md) |"
         elif [[ "$DRY_RUN" == true ]]; then
-            report_append_line "$summary_file" "| $(runtime_image_name "$runtime_name") | [dry-run] | N/A |"
+            report_append_line "$summary_file" "| $(runtime_image_name "$runtime_name") | [dry-run] | - |"
         else
-            report_append_line "$summary_file" "| $(runtime_image_name "$runtime_name") | ❌ | N/A |"
+            report_append_line "$summary_file" "| $(runtime_image_name "$runtime_name") | ❌ | - |"
         fi
     done
 
-    report_append_blank "$summary_file"
     report_append_lines "$summary_file" \
+        "" \
         "## 安全建议" \
         "" \
         "### 立即行动项" \
@@ -459,6 +432,7 @@ main() {
 
     if [[ "$DRY_RUN" != true ]]; then
         require_command docker
+        require_command jq
         check_scan_tools
     fi
 

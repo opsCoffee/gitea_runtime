@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 set -euo pipefail
 
@@ -112,9 +112,7 @@ backup_image() {
     local ref
     ref="$(image_ref "$runtime_name")"
 
-    if [[ "$CREATE_BACKUP" != true ]]; then
-        return
-    fi
+    [[ "$CREATE_BACKUP" == true ]] || return 0
 
     report_append_lines "$OPTIMIZATION_REPORT" "## 备份信息 - $runtime_name" "备份标签: $BACKUP_TAG" ""
     if [[ "$DRY_RUN" == true ]]; then
@@ -131,36 +129,40 @@ backup_image() {
 analyze_dockerfile() {
     local runtime_name="$1"
     local dockerfile_path
-    local run_count
+    local hadolint_output=""
+    local line
 
     dockerfile_path="$(runtime_context_dir "$runtime_name")/Dockerfile"
     validate_runtime_context "$runtime_name"
-    run_count=$(grep -c '^RUN' "$dockerfile_path")
 
     report_append_lines "$OPTIMIZATION_REPORT" "## Dockerfile 分析 - $runtime_name" ""
-    if [[ "$run_count" -gt 5 ]]; then
-        report_append_line "$OPTIMIZATION_REPORT" "- 合并 RUN 指令以减少层数 (当前: $run_count 个)"
+    if command -v hadolint >/dev/null 2>&1; then
+        if hadolint_output="$(hadolint "$dockerfile_path" 2>&1)"; then
+            report_append_line "$OPTIMIZATION_REPORT" "- hadolint 静态审查通过: $dockerfile_path"
+        else
+            report_append_line "$OPTIMIZATION_REPORT" "- hadolint 静态审查建议 ($dockerfile_path):"
+            while IFS= read -r line; do
+                [[ -n "$line" ]] && report_append_line "$OPTIMIZATION_REPORT" "  - $line"
+            done <<< "$hadolint_output"
+        fi
+    else
+        local run_count
+        run_count=$(grep -c '^RUN' "$dockerfile_path" || true)
+        [[ "$run_count" -gt 5 ]] && report_append_line "$OPTIMIZATION_REPORT" "- 合并 RUN 指令以减少层数 (当前: $run_count 个)"
+        grep -q '^USER ' "$dockerfile_path" || report_append_line "$OPTIMIZATION_REPORT" "- 添加非 root 用户以提高安全性"
+        grep -q '^HEALTHCHECK' "$dockerfile_path" || report_append_line "$OPTIMIZATION_REPORT" "- 评估是否需要健康检查"
+        report_append_line "$OPTIMIZATION_REPORT" "- 已完成轻量内置规则检查 (未检测到 hadolint): $dockerfile_path"
     fi
-    if ! grep -q 'rm -rf.*cache\|rm -rf.*tmp' "$dockerfile_path"; then
-        report_append_line "$OPTIMIZATION_REPORT" "- 添加缓存清理命令"
-    fi
-    if ! grep -q '^USER ' "$dockerfile_path"; then
-        report_append_line "$OPTIMIZATION_REPORT" "- 添加非 root 用户以提高安全性"
-    fi
-    if ! grep -q '^HEALTHCHECK' "$dockerfile_path"; then
-        report_append_line "$OPTIMIZATION_REPORT" "- 评估是否需要健康检查"
-    fi
+
     if [[ "$AGGRESSIVE_MODE" == true ]]; then
         report_append_line "$OPTIMIZATION_REPORT" "- 激进模式: 建议进一步清理包管理器缓存和临时文件"
     fi
-    report_append_line "$OPTIMIZATION_REPORT" "- 已完成静态规则检查: $dockerfile_path"
     report_append_blank "$OPTIMIZATION_REPORT"
 }
 
 analyze_image() {
     local runtime_name="$1"
     local ref
-
     ref="$(image_ref "$runtime_name")"
     report_append_lines "$OPTIMIZATION_REPORT" "## 镜像分析 - $runtime_name" ""
 
@@ -170,26 +172,20 @@ analyze_image() {
         return
     fi
 
-    if ! docker image inspect "$ref" >/dev/null 2>&1; then
+    local inspect_line size size_mb layers user_name healthcheck
+    if ! inspect_line=$(docker image inspect "$ref" --format '{{.Size}}|{{len .RootFS.Layers}}|{{.Config.User}}|{{.Config.Healthcheck}}' 2>/dev/null); then
         report_append_line "$OPTIMIZATION_REPORT" "- 镜像不存在: $ref"
         report_append_blank "$OPTIMIZATION_REPORT"
         return
     fi
 
-    local size
-    local size_mb
-    local layers
-    local user_name
-    local healthcheck
-    size=$(docker image inspect "$ref" --format '{{.Size}}')
+    IFS='|' read -r size layers user_name healthcheck <<< "$inspect_line"
     size_mb=$((size / 1024 / 1024))
-    layers=$(docker image inspect "$ref" --format '{{len .RootFS.Layers}}')
-    user_name=$(docker image inspect "$ref" --format '{{.Config.User}}')
-    healthcheck=$(docker image inspect "$ref" --format '{{.Config.Healthcheck}}')
 
-    report_append_line "$OPTIMIZATION_REPORT" "- 当前镜像: $ref"
-    report_append_line "$OPTIMIZATION_REPORT" "- 当前大小: ${size_mb}MB"
-    report_append_line "$OPTIMIZATION_REPORT" "- 层数: $layers"
+    report_append_lines "$OPTIMIZATION_REPORT" \
+        "- 当前镜像: $ref" \
+        "- 当前大小: ${size_mb}MB" \
+        "- 层数: $layers"
     if [[ -z "$user_name" || "$user_name" == "root" ]]; then
         report_append_line "$OPTIMIZATION_REPORT" "- 安全建议: 镜像以 root 运行，建议改为非特权用户"
     else
