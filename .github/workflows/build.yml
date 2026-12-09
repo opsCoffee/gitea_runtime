@@ -65,10 +65,7 @@ jobs:
         with:
           config: .hadolint.yaml
           failure-threshold: error
-          dockerfile: >-
-            runtime-base/Dockerfile
-            runtime-maven/Dockerfile
-            runtime-latex/Dockerfile
+          recursive: true
 
       - name: Lint shell scripts with ShellCheck
         run: |
