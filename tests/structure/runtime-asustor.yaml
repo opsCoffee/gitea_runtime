@@ -1,0 +1,58 @@
+schemaVersion: "2.0.0"
+
+commandTests:
+  - name: "apkg-build available"
+    command: "apkg-build"
+    args: ["--help"]
+    expectedOutput: ["APKG 2\\.0"]
+    exitCode: 0
+  - name: "curl available"
+    command: "curl"
+    args: ["--version"]
+    expectedOutput: ["curl "]
+    exitCode: 0
+  - name: "jq available"
+    command: "jq"
+    args: ["--version"]
+    expectedOutput: ["jq-"]
+    exitCode: 0
+  - name: "shellcheck available"
+    command: "shellcheck"
+    args: ["--version"]
+    expectedOutput: ["ShellCheck"]
+    exitCode: 0
+  - name: "zip available"
+    command: "zip"
+    args: ["-v"]
+    expectedOutput: ["Zip"]
+    exitCode: 0
+  - name: "unzip available"
+    command: "unzip"
+    args: ["-v"]
+    expectedOutput: ["UnZip"]
+    exitCode: 0
+  - name: "node version"
+    command: "node"
+    args: ["--version"]
+    expectedOutput: ["^v22\\."]
+    exitCode: 0
+
+fileExistenceTests:
+  - name: "apkg-build binary"
+    path: "/usr/local/bin/apkg-build"
+    shouldExist: true
+    permissions: "-rwxr-xr-x"
+  - name: "workdir /app"
+    path: "/app"
+    shouldExist: true
+
+metadataTest:
+  envVars:
+    - key: "TZ"
+      value: "Asia/Shanghai"
+    - key: "LC_ALL"
+      value: "C.UTF-8"
+    - key: "PYTHONUNBUFFERED"
+      value: "1"
+  workdir: "/app"
+  user: ""

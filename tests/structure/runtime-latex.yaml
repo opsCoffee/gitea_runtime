@@ -1,0 +1,47 @@
+schemaVersion: "2.0.0"
+
+commandTests:
+  - name: "xelatex available"
+    command: "xelatex"
+    args: ["--version"]
+    expectedOutput: ["XeTeX"]
+    exitCode: 0
+  - name: "tlmgr available"
+    command: "tlmgr"
+    args: ["--version"]
+    expectedOutput: ["tlmgr"]
+    exitCode: 0
+  - name: "node version"
+    command: "node"
+    args: ["--version"]
+    expectedOutput: ["^v22\\."]
+    exitCode: 0
+  - name: "fontconfig fc-list available"
+    command: "fc-list"
+    args: [":", "family"]
+    exitCode: 0
+
+fileExistenceTests:
+  - name: "xelatex binary"
+    path: "/usr/local/TinyTeX/bin/default/xelatex"
+    shouldExist: true
+  - name: "tlmgr binary"
+    path: "/usr/local/TinyTeX/bin/default/tlmgr"
+    shouldExist: true
+  - name: "appuser tmp directory"
+    path: "/home/appuser/tmp"
+    shouldExist: true
+  - name: "workdir /app"
+    path: "/app"
+    shouldExist: true
+
+metadataTest:
+  envVars:
+    - key: "TZ"
+      value: "Asia/Shanghai"
+    - key: "LC_ALL"
+      value: "C.UTF-8"
+    - key: "LANG"
+      value: "en_US.UTF-8"
+  workdir: "/app"
+  user: "appuser"
