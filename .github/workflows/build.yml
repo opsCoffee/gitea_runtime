@@ -241,6 +241,7 @@ jobs:
     runs-on: ubuntu-latest
     if: (github.event_name == 'schedule' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')))) && needs.build.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped')
     strategy:
+      fail-fast: false
       matrix:
         runtime: [base, maven, latex]
     timeout-minutes: ${{ matrix.runtime == 'latex' && 120 || (matrix.runtime == 'maven' && 90 || 60) }}
