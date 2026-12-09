@@ -30,5 +30,5 @@ ln -sfn "$TINYTEX_ARCH_BIN" "$HOME/.TinyTeX/bin/default"
 - **精准宏包集替代 `collection-xetex`**（PR #22 / PR #27）：TeX Live 中 `graphicx.sty` 属于 `graphics` 包；`collection-xetex` 会拉取 48+ 个无关多语种与日文引擎（`ptex`/`uptex`）导致镜像膨胀至 580 MB 以上。现改为单次批量安装精准包集 `latex-bin`、`xetex`、`fontspec`、`iftex`、`booktabs`、`tools`（含 `tabularx`）、`graphics`、`xecjk`、`ctex` 等，兼顾中文简历编译与体积控制。
 - **无重复权限层与 Cloudflare 100 MB 单层治理**（PR #26 / PR #27）：
   - 通过 `tlmgr option autobackup 0 / docfiles 0 / srcfiles 0` 并清理 `doc`/`source`/`backups`/`temp`；
-  - 在 `tex-builder` 阶段将 `TinyTeX` 拆分为 `core`、`bin`、`tex`、`fonts` 4 个子树，并将 `fonts-noto-cjk` 按 `Sans` 与其余字重拆分为 2 个子树；
+  - 在 `tex-builder` 阶段通过确定性 LPT（大文件优先、最轻桶分配）脚本将 `fonts-noto-cjk` 均衡分装为 4 桶（`/opt/noto-chunks/1..4`）、`TinyTeX` 均衡分装为 6 桶（`/opt/tinytex-chunks/1..6`），并在构建期对每桶执行 `tar | gzip -1` 体积门禁（硬上限 **80 MB**，超限即在 `build` 阶段快速失败）；
   - 运行阶段使用 `COPY --chown=appuser:nodejs` 分层复制并执行 `fc-cache -f`，彻底消除原先 `COPY` + `RUN chown -R` 导致的双倍层复制，确保每个压缩层稳定低于 Cloudflare 100 MB 上传上限（避免 `413 Payload Too Large`）。

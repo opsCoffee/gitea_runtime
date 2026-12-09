@@ -29,5 +29,5 @@ weight: 20
 | `push-release` 构建 `linux/arm64` 报 `exec format error` | `ubuntu-latest`（amd64）未注册 QEMU binfmt 模拟器 | PR #20 在 `setup-buildx-action` 前补充 `docker/setup-qemu-action@v4`，并放开 `schedule`/`v*` tag 推送条件 |
 | `container-structure-test` 校验 `generate-checksum -version` 失败 | `nuclei` 的 `generate-checksum` 不支持 `-version`，参数 `< 2` 即以退出码 `1` 输出 `Usage:` | PR #20 改为校验 `args: []`、`expectedError: ["Usage:"]`、`exitCode: 1` 及 `isExecutableBy: "any"` |
 | Trivy `format: 'sarif'` 误阻断且日志无 CVE 详情 | 未设 `limit-severities-for-sarif: true` 时 action 会 `unset TRIVY_SEVERITY` 扫描全级别；上游 `npm`/`nuclei` 传递依赖不可控 | PR #23–#25 升级底座与工具链，拆分为「OS 硬阻断（`exit-code: '1'`）+ 全量 SARIF 审计（`limit-severities-for-sarif: true`、`exit-code: '0'` + `jq` 日志摘要）」双轨门禁 |
-| 推送至 `git.httpx.online` 报 `413 Payload Too Large` | Cloudflare 代理限制单次 `PUT` ≤ 100 MB；`COPY` + `RUN chown -R` 复制双倍大层且单层超限 | PR #26–#27 改用 `COPY --chown=appuser:nodejs`，拆分 TinyTeX（4 层）、Noto CJK（2 层）与 Liberica JDK（2 层），并为 `push-release` 开启 `fail-fast: false` |
+| 推送至 `git.httpx.online` 报 `413 Payload Too Large` | Cloudflare 代理限制单次 `PUT` ≤ 100 MB；`COPY` + `RUN chown -R` 复制双倍大层且单层超限 | PR #26–#27 改用 `COPY --chown=appuser:nodejs` 并为 `push-release` 开启 `fail-fast: false`；`runtime-latex` 升级为确定性 LPT 按体积分桶（Noto CJK 4 桶 + TinyTeX 6 桶 + 构建期 `gzip -1 ≤ 80 MB` 硬门禁），`runtime-maven` 保持 JDK 2 层 |
 {.wide}

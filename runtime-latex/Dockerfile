@@ -100,27 +100,69 @@ RUN set -eux; \
         ctex && \
     echo "LaTeX packages installation completed."
 
-# 步骤4：清理、验证并按子树拆分 TinyTeX（4 层）与 Noto CJK 字体（2 层），确保所有压缩层远低于 100 MB
+# 步骤4：清理、验证并按文件体积确定性分桶（Noto CJK 4 桶、TinyTeX 6 桶），并在构建期硬性校验单桶 gzip 压缩体积 ≤ 80 MB
 RUN set -eux; \
-    export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
-    echo "Performing cleanup and verification..." && \
+    export PATH="$HOME/.TinyTeX/bin/default:$PATH"; \
+    echo "Performing cleanup and verification..."; \
     rm -rf "$HOME/.TinyTeX/texmf-dist/doc" \
            "$HOME/.TinyTeX/texmf-dist/source" \
            "$HOME/.TinyTeX/tlpkg/backups" \
-           "$HOME/.TinyTeX/tlpkg/temp" && \
-    echo "Verifying installation..." && \
-    tlmgr --version && \
-    xelatex --version && \
-    mkdir -p /opt/tinytex-split/core /opt/tinytex-split/bin /opt/tinytex-split/tex /opt/tinytex-split/fonts && \
-    mv "$HOME/.TinyTeX/bin"/* /opt/tinytex-split/bin/ && \
-    mv "$HOME/.TinyTeX/texmf-dist/fonts"/* /opt/tinytex-split/fonts/ && \
-    mv "$HOME/.TinyTeX/texmf-dist/tex"/* /opt/tinytex-split/tex/ && \
-    mv "$HOME/.TinyTeX"/* /opt/tinytex-split/core/ && \
-    mkdir -p /opt/noto-split/sans /opt/noto-split/other && \
-    find /usr/share/fonts/opentype/noto -maxdepth 1 -type f -name '*Sans*' -exec cp -a {} /opt/noto-split/sans/ \; && \
-    find /usr/share/fonts/opentype/noto -maxdepth 1 -type f ! -name '*Sans*' -exec cp -a {} /opt/noto-split/other/ \; && \
-    du -sh /opt/tinytex-split/* /opt/noto-split/* && \
-    echo "TinyTeX and Noto CJK layer split completed successfully."
+           "$HOME/.TinyTeX/tlpkg/temp"; \
+    echo "Verifying installation..."; \
+    tlmgr --version; \
+    xelatex --version; \
+    rm -f "$HOME/.TinyTeX/bin/default"; \
+    split_dir_by_size() { \
+        local src="$1" dst="$2" buckets="$3" max_gz_bytes="$4"; \
+        local i gz_bytes raw_size mb; \
+        mkdir -p "$dst"; \
+        for ((i = 1; i <= buckets; i++)); do mkdir -p "$dst/$i"; done; \
+        perl -MFile::Find -e ' \
+            my ($src, $buckets, $tmp) = @ARGV; \
+            $src =~ s{/*$}{}; \
+            my @items; \
+            find({ no_chdir => 1, wanted => sub { \
+                return if $_ eq $src; \
+                return if -d $_ && !-l $_; \
+                my $rel = substr($_, length($src) + 1); \
+                my $sz = (-l $_) ? 0 : (-s $_ // 0); \
+                push @items, [$sz, $rel]; \
+            }}, $src); \
+            @items = sort { $b->[0] <=> $a->[0] || $a->[1] cmp $b->[1] } @items; \
+            my @loads = (0) x $buckets; \
+            my @fhs; \
+            for my $i (0 .. $buckets - 1) { \
+                open $fhs[$i], ">", "$tmp/bucket-" . ($i + 1) . ".lst" or die $!; \
+            } \
+            for my $it (@items) { \
+                my $min_i = 0; \
+                for my $i (1 .. $buckets - 1) { \
+                    $min_i = $i if $loads[$i] < $loads[$min_i]; \
+                } \
+                print { $fhs[$min_i] } $it->[1], "\0"; \
+                $loads[$min_i] += $it->[0]; \
+            } \
+            close $_ for @fhs; \
+        ' "$src" "$buckets" /tmp; \
+        for ((i = 1; i <= buckets; i++)); do \
+            if [ -s "/tmp/bucket-$i.lst" ]; then \
+                tar -C "$src" --null -T "/tmp/bucket-$i.lst" -cf - | tar -C "$dst/$i" -xf -; \
+            fi; \
+            rm -f "/tmp/bucket-$i.lst"; \
+            gz_bytes="$(tar -C "$dst/$i" -cf - . | gzip -1 | wc -c)"; \
+            raw_size="$(du -sh "$dst/$i" | cut -f1)"; \
+            mb="$(perl -e "printf \"%.2f\", $gz_bytes / 1048576")"; \
+            printf "bucket %s/%d: raw=%s, gzip=%d bytes (%s MB)\n" "$dst" "$i" "$raw_size" "$gz_bytes" "$mb"; \
+            if [ "$gz_bytes" -gt "$max_gz_bytes" ]; then \
+                echo "ERROR: $dst/$i compressed size ($gz_bytes bytes) exceeds limit ($max_gz_bytes bytes)" >&2; \
+                exit 1; \
+            fi; \
+        done; \
+    }; \
+    max_gz_bytes=$((80 * 1024 * 1024)); \
+    split_dir_by_size /usr/share/fonts/opentype/noto /opt/noto-chunks 4 "$max_gz_bytes"; \
+    split_dir_by_size "$HOME/.TinyTeX" /opt/tinytex-chunks 6 "$max_gz_bytes"; \
+    echo "TinyTeX and Noto CJK deterministic layer bucketing completed successfully."
 
 # =================================================================
 # 第二阶段：构建最终的 Node.js + TeX 运行时镜像
@@ -176,15 +218,19 @@ RUN set -eux; \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-# 分两层复制 Noto CJK 中文字体（Sans 与其余字重拆层，规避 Debian 13 fonts-noto-cjk 单层超 100 MB）
-COPY --from=tex-builder /opt/noto-split/sans /usr/share/fonts/opentype/noto
-COPY --from=tex-builder /opt/noto-split/other /usr/share/fonts/opentype/noto
+# 按体积确定性分 4 层复制 Noto CJK 中文字体（每层 gzip ≤ 80 MB，规避 Cloudflare 100 MB 单层上限）
+COPY --from=tex-builder /opt/noto-chunks/1 /usr/share/fonts/opentype/noto
+COPY --from=tex-builder /opt/noto-chunks/2 /usr/share/fonts/opentype/noto
+COPY --from=tex-builder /opt/noto-chunks/3 /usr/share/fonts/opentype/noto
+COPY --from=tex-builder /opt/noto-chunks/4 /usr/share/fonts/opentype/noto
 
-# 使用 COPY --chown 分四层复制精简后的 TinyTeX，确保单层压缩体积远低于 100 MB
-COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/core /usr/local/TinyTeX
-COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/bin /usr/local/TinyTeX/bin
-COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/tex /usr/local/TinyTeX/texmf-dist/tex
-COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/fonts /usr/local/TinyTeX/texmf-dist/fonts
+# 使用 COPY --chown 按体积确定性分 6 层复制 TinyTeX（每层 gzip ≤ 80 MB）
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-chunks/1 /usr/local/TinyTeX
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-chunks/2 /usr/local/TinyTeX
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-chunks/3 /usr/local/TinyTeX
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-chunks/4 /usr/local/TinyTeX
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-chunks/5 /usr/local/TinyTeX
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-chunks/6 /usr/local/TinyTeX
 
 # 刷新字体缓存、建立架构无关 tlmgr/xelatex 软链并创建工作目录（先校验 tlmgr 路径非空）
 RUN set -eux; \

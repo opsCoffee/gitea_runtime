@@ -42,7 +42,7 @@
    - **Gitea Push Mirror 权限**：同步至 GitHub 的 Fine-grained PAT 除 `Metadata` 外，必须同时授予 `Contents: Read and write` 与 `Workflows: Read and write`（`Actions` 权限不含修改 `.github/workflows/` 能力）。
    - **Hadolint 与多架构 QEMU**：`hadolint/hadolint-action@v3.1.0` 的 `dockerfile` 仅支持单文件路径，多运行时必须使用 `recursive: true`；`ubuntu-latest` 上多架构 `push-release` 必须在 `setup-buildx-action` 前注册 `docker/setup-qemu-action@v4`，且矩阵须开启 `fail-fast: false`。
    - **Trivy 双轨门禁**：`trivy-action` 在 `format: 'sarif'` 下若未设 `limit-severities-for-sarif: true` 会执行 `unset TRIVY_SEVERITY` 导致 `LOW`/`MEDIUM` 误阻断；现采用「OS 层硬阻断（`vuln-type: 'os'`, `exit-code: '1'`）+ 全量 SARIF 审计（`vuln-type: 'os,library'`, `limit-severities-for-sarif: true`, `exit-code: '0'` + `jq` 摘要）」双轨模型。
-   - **单层体积 < 100 MB 红线**：`git.httpx.online` 经 Cloudflare 代理存在单次 `PUT` 100 MB 上限（超限报 `413 Payload Too Large`）；严禁对大目录执行 `COPY` + `RUN chown -R`（会双倍复制大层），须使用 `COPY --chown=appuser:nodejs` 并在构建阶段拆分大子树（`TinyTeX` 4 层、`Noto CJK` 2 层、`Liberica JDK` 2 层）。
+   - **单层体积 < 100 MB 红线**：`git.httpx.online` 经 Cloudflare 代理存在单次 `PUT` 100 MB 上限（超限报 `413 Payload Too Large`）；严禁对大目录执行 `COPY` + `RUN chown -R`（会双倍复制大层），须使用 `COPY --chown=appuser:nodejs` 并在构建阶段按体积确定性分桶并加构建期 `gzip -1 ≤ 80 MB` 门禁（`runtime-latex`：`Noto CJK` 4 桶 + `TinyTeX` 6 桶；`runtime-maven`：`Liberica JDK` 2 层）。
 
 ## 5. 下游消费者拓扑与跨仓约定
 
