@@ -6,8 +6,9 @@
 *.swo
 *~
 
-# 本地验证目录（包含临时构建日志和测试结果）
-.agent/local_validation/
+# Agent 过程与工作目录
+.agent/
+.agents/
 
 # 构建产物
 *.o
@@ -77,5 +78,4 @@ pipeline_reports/
 *.gz
 *.zip
 *.rar
-*.7z.agent/local_validation_fix/
-.agent/local_validation_fix/
+*.7z
