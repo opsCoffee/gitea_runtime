@@ -12,7 +12,7 @@
 | 默认用户 | `appuser` |
 | 工作目录 | `/workspace` |
 | 默认命令 | `/bin/bash` |
-| 关键工具 | `java`, `mvn`, `node`, `npm` |
+| 关键工具 | `java`, `mvn`, `node`, `npm`, `unzip` |
 
 ## 构建
 
@@ -63,7 +63,7 @@ jobs:
 ## 预装工具与环境
 
 - 环境变量：`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`、`PATH`
-- 运行工具：`java`、`mvn`、`node`、`npm`
+- 运行工具：`java`、`mvn`、`node`、`npm`、`unzip`
 - Maven 版本：`3.9.16`
 - 本地仓库：`/home/appuser/.m2`
 
