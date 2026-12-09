@@ -34,15 +34,6 @@ commandTests:
     args: ["--version"]
     expectedOutput: ["markdownlint-cli2"]
     exitCode: 0
-  - name: "nuclei available"
-    command: "nuclei"
-    args: ["-version"]
-    exitCode: 0
-  - name: "generate-checksum available"
-    command: "generate-checksum"
-    args: []
-    expectedError: ["Usage:"]
-    exitCode: 1
   - name: "apkg-build available"
     command: "apkg-build"
     args: ["--help"]
@@ -87,21 +78,11 @@ fileExistenceTests:
   - name: "markdownlint-cli2.mjs symlink"
     path: "/usr/local/bin/markdownlint-cli2.mjs"
     shouldExist: true
-  - name: "nuclei binary"
-    path: "/usr/local/bin/nuclei"
-    shouldExist: true
-  - name: "generate-checksum binary"
-    path: "/usr/local/bin/generate-checksum"
-    shouldExist: true
-    isExecutableBy: "any"
   - name: "apkg-build binary"
     path: "/usr/local/bin/apkg-build"
     shouldExist: true
   - name: "workdir /app"
     path: "/app"
-    shouldExist: true
-  - name: "nuclei config dir"
-    path: "/home/appuser/.config/nuclei"
     shouldExist: true
 
 metadataTest:

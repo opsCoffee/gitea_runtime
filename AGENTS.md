@@ -29,7 +29,7 @@
 ## 4. 关键历史决策（ADR 摘要）与工程红线
 
 1. **禁止 Gitea CI 自建 Runner 镜像**：严禁通过 Gitea Actions/CI 构建本仓 Actions Runner 镜像，统一由 `.github/workflows/build.yml` 交由 GitHub Actions 构建、结构测试、Trivy 扫描并推送至 `git.httpx.online/kenyon`。
-2. **全面禁用 Alpine，统一 Debian Trixie Slim**：因 musl 兼容性与安全隐患全面淘汰 Alpine；除 `runtime-maven` 采用 `bellsoft/liberica-openjdk-debian:17` 外，其余运行时统一基于 `node:22.23.5-trixie-slim`（`runtime-latex` 构建阶段基于 `debian:13-slim`，`runtime-base` 的 Nuclei 编译阶段基于 `golang:1.26-trixie`）。
+2. **全面禁用 Alpine，统一 Debian Trixie Slim**：因 musl 兼容性与安全隐患全面淘汰 Alpine；除 `runtime-maven` 采用 `bellsoft/liberica-openjdk-debian:17` 外，其余运行时统一基于 `node:22.23.5-trixie-slim`（`runtime-latex` 构建阶段基于 `debian:13-slim`；`runtime-base` 已移除 Nuclei 编译阶段，由下游 CI 按需下载官方二进制）。
 3. **运行时 6 → 3 收敛与全量非 root（`appuser:1001`）**：原 `runtime-markdown`、`runtime-template`、`runtime-asustor` 已统一并入三阶段构建的 `runtime-base`，告别 `nextjs` 命名漂移与 `runtime-asustor` 的 `root` 特例；原生 Bash `apkg-build` 迁至 `runtime-base/apkg-build`（安装至 `/usr/local/bin/apkg-build`，强制 LF 换行、拒绝 UTF-8 BOM、白名单 staging、`tar --numeric-owner --owner=0 --group=0` 及 ZIP+tar 完整性自检）。
 4. **多架构与供应链安全红线**（由 `scripts/ci/verify_dockerfile_safety.sh` 强阻断）：
    - 严禁 `curl | sh`、`wget | bash` 等远程脚本管道直连执行；
@@ -48,7 +48,7 @@
 
 | 镜像标签 | 下游消费者仓库 | 核心工具契约 |
 | --- | --- | --- |
-| `gitea-runtime-base:latest` | `kenyon/MyDict`、`kenyon/Posts`、`kenyon/MyTemplates`、`AsustorAppCentral/adm-apps`（合并替代原 `markdown`/`template`/`asustor`） | `node`、`npm`、`markdownlint-cli2`、`nuclei`、`generate-checksum`、`apkg-build`、`git`、`openssh-client`、`rsync`、`curl`、`jq`、`zip`、`unzip`、`shellcheck`、`python3` |
+| `gitea-runtime-base:latest` | `kenyon/MyDict`、`kenyon/Posts`、`kenyon/MyTemplates`、`AsustorAppCentral/adm-apps`（合并替代原 `markdown`/`asustor`；`MyTemplates` 按需下载 `tplctl` 与官方 `nuclei`） | `node`、`npm`、`markdownlint-cli2`、`apkg-build`、`git`、`openssh-client`、`rsync`、`curl`、`jq`、`zip`、`unzip`、`shellcheck`、`python3` |
 | `gitea-runtime-maven:latest` | `0xMonkey` 组织 6 个活跃仓库（`.profile-private`、`BurpFastJsonScan`、`BurpShiroPassiveScan`、`DetSql`、`kmain`、`onescan`） | Liberica JDK 17、`mvn`、`git`、`bash`、`unzip`（PR #5） |
 | `gitea-runtime-latex:latest` | `kenyon/MyResume` | `xelatex`、`tlmgr`、`fonts-noto-cjk`、`ctex` |
 

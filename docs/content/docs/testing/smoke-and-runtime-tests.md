@@ -37,4 +37,4 @@ container-structure-test test \
 ./scripts/runtimectl.sh test --only <runtime> --tag test-local
 ```
 
-CI 中 `test` Job 会先加载 `build` Job 导出的本地 tar 制品，再调用 `runtimectl.sh test --only <runtime> --image-name "$IMAGE_REPO" --tag <sha>`，逐一校验各运行时核心工具可执行性（其中 `base` 一次性校验 `node`、`rsync`、`markdownlint-cli2`、`nuclei -validate`、`apkg-build`、`curl`、`jq`、`zip`、`unzip`、`shellcheck`、`python3`）、非 root 写权限（如 Maven `.m2` 仓库）以及 `xelatex` 编译能力。
+CI 中 `test` Job 会先加载 `build` Job 导出的本地 tar 制品，再调用 `runtimectl.sh test --only <runtime> --image-name "$IMAGE_REPO" --tag <sha>`，逐一校验各运行时核心工具可执行性（其中 `base` 一次性校验 `node`、`rsync`、`markdownlint-cli2`、`apkg-build`、`curl`、`jq`、`zip`、`unzip`、`shellcheck`、`python3`）、非 root 写权限（如 Maven `.m2` 仓库）以及 `xelatex` 编译能力。
