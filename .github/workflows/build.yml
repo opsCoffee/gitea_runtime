@@ -6,6 +6,8 @@ on:
     tags: [ 'v*' ]
     paths:
       - '.github/workflows/build.yml'
+      - '.hadolint.yaml'
+      - 'docker-bake.hcl'
       - 'scripts/**'
       - 'tests/**'
       - 'runtime-*/**'
@@ -13,6 +15,8 @@ on:
     branches: [ master, main ]
     paths:
       - '.github/workflows/build.yml'
+      - '.hadolint.yaml'
+      - 'docker-bake.hcl'
       - 'scripts/**'
       - 'tests/**'
       - 'runtime-*/**'
@@ -21,7 +25,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 # 版本标识约定：
 # - 镜像提供方（本仓库）在发布阶段统一使用 CalVer (vYYYYMMDD) 作为不可变版本标签与 OCI image.version，
@@ -55,6 +59,19 @@ jobs:
         run: |
           chmod +x ./scripts/ci/verify_dockerfile_safety.sh
           ./scripts/ci/verify_dockerfile_safety.sh
+
+      - name: Lint Dockerfiles with Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          config: .hadolint.yaml
+          failure-threshold: error
+          dockerfile: >-
+            runtime-markdown/Dockerfile
+            runtime-asustor/Dockerfile
+            runtime-template/Dockerfile
+            runtime-latex/Dockerfile
+            runtime-base/Dockerfile
+            runtime-maven/Dockerfile
 
       - name: Run CLI smoke tests
         run: |
@@ -101,13 +118,13 @@ jobs:
           # 使用单平台构建并打短 SHA 临时标签，以便加载到本地 Docker daemon 完成测试与安全扫描；
           # 同步注入 CalVer vYYYYMMDD 作为 OCI GITEA_VERSION，确保单架构（latex）与多架构发布路径版本标识一致。
           GITEA_VERSION="${{ steps.get_sha.outputs.date_tag }}" bash ./scripts/runtimectl.sh build --only ${{ matrix.runtime }} --tag ${{ steps.get_sha.outputs.sha }} --platforms linux/amd64
-          
+
       - name: Export built image
         run: |
           # 导出镜像为 tar 文件，供后续 job 使用
           chmod +x ./scripts/ci/save_image_artifact.sh
           ./scripts/ci/save_image_artifact.sh "$IMAGE_REF" "$IMAGE_TAR"
-          
+
       - name: Upload image artifact
         uses: actions/upload-artifact@v7
         with:
@@ -123,7 +140,7 @@ jobs:
       fail-fast: false
       matrix:
         runtime: [markdown, asustor, template, latex, base, maven]
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -137,7 +154,7 @@ jobs:
         run: |
           chmod +x ./scripts/ci/image_env.sh
           ./scripts/ci/image_env.sh "${{ matrix.runtime }}" "${{ needs.build.outputs.image_tag }}" "$GITHUB_ENV"
-          
+
       - name: Load Docker image
         run: |
           # 加载之前构建的镜像
@@ -207,8 +224,11 @@ jobs:
       - name: Set image variables
         id: vars
         run: |
+          DATE_TAG="${{ needs.build.outputs.date_tag }}"
+          DATE_TAG="${DATE_TAG:-v$(date -u +%Y%m%d)}"
           echo "sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
-          echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          echo "date_tag=${DATE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "build_date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
           echo "IMAGE_REPO=${{ env.REGISTRY }}/${{ env.REGISTRY_NAMESPACE }}/gitea-runtime-${{ matrix.runtime }}" >> "$GITHUB_ENV"
 
       # 下载已构建和测试过的镜像（仅单架构发布的 latex 需要复用 tar 制品）
@@ -217,11 +237,28 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.runtime }}-image
-          
-      - name: Push release images with CalVer (vYYYYMMDD) and latest tags
+
+      # 单架构发布路径（latex）：复用已测 tar 制品推送，避免单平台 --load 与 attestation 冲突
+      - name: Push LaTeX single-arch release image
+        if: matrix.runtime == 'latex'
         run: |
-          # 统一使用 UTC CalVer (vYYYYMMDD) 作为不可变版本标签与 OCI GITEA_VERSION，并同步推送 :latest
-          DATE_TAG="${{ needs.build.outputs.date_tag }}"
-          DATE_TAG="${DATE_TAG:-v${{ steps.vars.outputs.date }}}"
           chmod +x ./scripts/ci/push_release_image.sh
-          ./scripts/ci/push_release_image.sh "${{ matrix.runtime }}" "$IMAGE_REPO" "${{ needs.build.outputs.image_tag }}" "$DATE_TAG"
+          ./scripts/ci/push_release_image.sh "${{ matrix.runtime }}" "$IMAGE_REPO" "${{ needs.build.outputs.image_tag }}" "${{ steps.vars.outputs.date_tag }}"
+
+      # 多架构发布路径（其余 5 个运行时）：启用 SBOM 与 SLSA provenance 供应链证明
+      - name: Build and push multi-arch release image with SBOM and provenance
+        if: matrix.runtime != 'latex'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./runtime-${{ matrix.runtime }}
+          file: ./runtime-${{ matrix.runtime }}/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: |
+            ${{ env.IMAGE_REPO }}:latest
+            ${{ env.IMAGE_REPO }}:${{ steps.vars.outputs.date_tag }}
+          build-args: |
+            GITEA_VERSION=${{ steps.vars.outputs.date_tag }}
+            BUILD_DATE=${{ steps.vars.outputs.build_date }}
