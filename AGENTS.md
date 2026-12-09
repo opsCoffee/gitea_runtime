@@ -2,16 +2,11 @@
 
 本文件用于给后续进入本仓库的代理提供稳定、可执行的项目约束。内容基于当前仓库已经落地并验证过的做法，而不是泛化建议。
 
-## 1. 沟通与记录
+## 1. 仓库与沟通约定
 
-- 一律使用中文沟通、记录和文档整理。
-- 开始任何任务前，先检查 `.agent/`。
-- 任务跟踪固定写入：
-  - [TODO.md](.agent/TODO.md)
-  - [progress.md](.agent/progress.md)
-  - 涉及审查/复盘时写入 [REVIEW.md](.agent/REVIEW.md)
-- `.agent/TODO.md` 与 `.agent/progress.md` 必须同步，不能一个更新、另一个滞后。
-- 临时计划文档不要长期堆积在 `.agent/`；结论吸收后删除。
+- **仓库真实名称**：`kenyon/gitea_runtime`（Gitea 实例 `https://git.httpx.online/kenyon/gitea_runtime`，默认分支 `master`；注意区分于旧文档或镜像标签中的 `gitea-runtime`）。
+- 一律使用简体中文沟通、记录和文档整理。
+- `.agent/` 与 `.agents/` 属于本地过程工作目录，已加入 `.gitignore`，严禁将其提交入库。
 
 ## 2. 工作方式
 
@@ -37,88 +32,66 @@
 - `pipeline`
 - `version`
 
-## 4. Dockerfile 约定
+## 4. Dockerfile 约定与安全红线
 
 - Dockerfile 风格规范以 [docs/DOCKERFILE_STYLE.md](docs/DOCKERFILE_STYLE.md) 为准。
-- 不追求机械统一每一行，但以下项目尽量一致：
-  - 文件头说明
-  - OCI 标签
-  - 环境变量顺序
-  - `WORKDIR` / `USER` / `HEALTHCHECK` / `CMD`
+- 以下项目尽量保持一致：文件头说明、OCI 标签、环境变量顺序、`WORKDIR` / `USER` / `HEALTHCHECK` / `CMD`。
 - 需要在某个 stage 内使用的 `ARG`，必须在该 stage 重新声明，不要依赖隐含作用域。
-- 不要再引入 `curl|sh`、`wget|bash` 这类远程脚本管道执行。
 - 非必要不要改默认命令、用户或工作目录；这些都已经通过真实测试验证。
+- **`verify_dockerfile_safety.sh` 强制安全红线**（CI 门禁阻断）：
+  - 禁止 `curl|sh`、`wget|bash` 等远程脚本管道执行；
+  - 禁止使用存在 musl 安全与兼容风险的 Alpine 基础镜像（统一基于 Debian 13 `trixie-slim`）；
+  - 禁止全局 `npm install -g` 未锁定版本号（如 `npm@latest` 或未指定 `@<version>`）；
+  - 禁止构建阶段依赖 `$GITHUB_WORKSPACE`、硬编码 `TinyTeX/bin/x86_64-linux` 路径或缺失 `TINYTEX_INSTALLER_SHA256` 默认校验值。
 
-## 5. 文档约定
+## 5. 各 Runtime 关键定位
 
-- 文档导航入口是：
-  - [README.md](README.md)
-  - [docs/README.md](docs/README.md)
-- 根 README 负责：
-  - 项目总览
-  - 运行时矩阵
-  - 统一命令入口
-  - 文档导航
-- 各 runtime README 统一使用以下结构：
-  - `定位`
-  - `镜像信息`
-  - `构建`
-  - `最小验证`
-  - `常用用法`
-  - `在 Gitea Actions 中使用`
-  - `预装工具与环境`
-  - `安全与维护`
-- 只有在 runtime 确有必要时，才增加额外章节。
-- 不要把同一类信息同时散落在根 README、runtime README 和额外零散文档里。
+- `runtime-asustor`：ASUSTOR 原生 Bash APKG 工具链运行时，核心工具链包含 `jq`、`zip`、`unzip`、`shellcheck`、`apkg-build`，面向 APKG 打包与脚本校验场景。
+- `runtime-latex`：stage 内需重声明 `ARG`，TinyTeX 官方安装脚本依赖 `xz-utils`。
+- `runtime-maven`：固定版本下载地址须使用可验证且稳定的官方源，非 root 用户须具备可写的 Maven 本地仓库目录。
+- `runtime-markdown`：`markdownlint-cli2` 入口脚本依赖 `markdownlint-cli2.mjs`，不能只复制单个 bin 文件。
 
-## 6. 验证顺序
+## 6. 文档约定
 
-### 脚本/文档改动后
+- 文档导航入口是 [README.md](README.md) 与 [docs/README.md](docs/README.md)。
+- 根 README 负责项目总览、运行时矩阵、统一命令入口与文档导航，不要再次变回“信息堆场”。
+- 各 runtime README 统一使用：`定位`、`镜像信息`、`构建`、`最小验证`、`常用用法`、`在 Gitea Actions 中使用`、`预装工具与环境`、`安全与维护`；仅在确有必要时增加额外章节。
 
-至少执行：
+## 7. 本地门禁与验证顺序
+
+### 本地核心门禁命令（改动后必跑）
 
 ```bash
-bash tests/smoke/runtimectl_smoke.sh
-bash -n scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/runtimectl_smoke.sh
-shellcheck -x scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/runtimectl_smoke.sh
-./scripts/ci/verify_workflow_config.sh
 ./scripts/ci/verify_dockerfile_safety.sh
+./scripts/ci/verify_workflow_config.sh
+./tests/smoke/runtimectl_smoke.sh
 ```
 
-### Dockerfile 改动后
+### 脚本/文档改动补充校验
 
-优先做针对性真实验证：
+```bash
+bash -n scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/runtimectl_smoke.sh
+shellcheck -x scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/runtimectl_smoke.sh
+```
+
+### Dockerfile 改动后真实验证
+
+优先做针对性真实构建与测试，不要只停留在 dry-run 或静态检查：
 
 ```bash
 ./scripts/runtimectl.sh build --only <runtime> --platforms linux/amd64 --tag <tag>
 ./scripts/runtimectl.sh test --only <runtime> --tag <tag>
 ```
 
-不要只停留在 dry-run 或静态检查。
+## 8. 已知环境型限制
 
-## 7. 已知环境型限制
-
-- `performance` 命令依赖宿主安装 `numfmt`。
-- 非 `--analyze-only` 的 `performance` 还依赖 `bc`。
-- `security` 命令在宿主没有本地扫描器时，会尝试通过 Docker 拉取 Trivy 镜像，因此受外部镜像仓库可用性影响。
+- `performance` 命令依赖宿主安装 `numfmt`；非 `--analyze-only` 模式还依赖 `bc`。
+- `security` 命令在宿主没有本地扫描器时，会尝试通过 Docker 拉取 Trivy 镜像，受外部镜像仓库可用性影响。
 - `latex` 构建和测试明显更慢，不要用普通镜像的耗时预期去判断它“卡死”。
-
-## 8. 已知踩坑总结
-
-- `runtime-latex`：
-  - stage 内没重声明 `ARG` 会导致构建期变量为空。
-  - TinyTeX 官方安装脚本实际依赖 `xz-utils`。
-- `runtime-maven`：
-  - 固定版本下载地址必须用可验证且稳定的官方源。
-  - 非 root 用户必须有可写的 Maven 本地仓库目录。
-- `runtime-markdown`：
-  - `markdownlint-cli2` 的入口脚本会依赖 `markdownlint-cli2.mjs`，不能只复制 bin 文件本身。
-- `optimize`：
-  - 运行后可能生成 `Dockerfile.optimized` 一类副产物，测试结束后不要把这类临时文件留在工作树里。
+- `optimize` 运行后可能生成 `Dockerfile.optimized` 一类副产物，测试结束后不要留在工作树里。
 
 ## 9. 提交前检查
 
-- 确认 `.agent/TODO.md`、`.agent/progress.md`、`.agent/REVIEW.md` 与实际状态一致。
-- 确认没有临时测试副产物残留。
-- 确认文档导航仍然可用，根 README 不要再次变回“信息堆场”。
-- 如改动 Dockerfile 或脚本，至少补相应的真实构建/真实测试证据。
+- 确认 `git ls-files .agent` 为空，且工作树没有临时测试副产物残留。
+- 确认本地门禁脚本全部通过。
+- 确认文档导航仍然可用，且与当前脚本/workflow 行为一致。
