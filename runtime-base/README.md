@@ -8,7 +8,7 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 基础镜像 | `node:22.23.0-trixie-slim`（三阶段构建，含 `golang:1.26-trixie` 编译阶段） |
+| 基础镜像 | `node:22.23.5-trixie-slim`（三阶段构建，含 `golang:1.26-trixie` 编译阶段） |
 | 默认用户 | `appuser`（UID/GID `1001`） |
 | 工作目录 | `/app` |
 | 默认命令 | `bash` |

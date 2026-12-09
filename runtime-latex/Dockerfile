@@ -4,7 +4,7 @@
 
 # 构建参数
 # 说明：TINYTEX_VERSION 仅用于镜像 OCI 元数据标记，实际 TinyTeX 版本由上游官方安装脚本提供
-ARG NODE_VERSION=22.23.0
+ARG NODE_VERSION=22.23.5
 ARG TINYTEX_VERSION=2026.04
 ARG TINYTEX_INSTALLER_URL=https://yihui.org/tinytex/install-bin-unix.sh
 ARG TINYTEX_INSTALLER_SHA256=da22ffb50e2445c8afdeb01acb3c1508d4953eda822d01d4d6964ca45c89d765
@@ -117,7 +117,7 @@ FROM node:${NODE_VERSION}-trixie-slim
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # 重新声明运行时需要的构建参数（TINYTEX_VERSION 仅用于镜像元数据标记，实际版本由上游官方安装脚本提供）
-ARG NODE_VERSION=22.23.0
+ARG NODE_VERSION=22.23.5
 ARG TINYTEX_VERSION=2026.04
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE

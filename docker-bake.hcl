@@ -35,7 +35,7 @@ variable "BUILD_DATE" {
 }
 
 variable "NODE_VERSION" {
-  default = "22.23.0"
+  default = "22.23.5"
 }
 
 variable "PLATFORMS" {

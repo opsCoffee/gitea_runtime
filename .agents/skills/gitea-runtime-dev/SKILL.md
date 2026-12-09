@@ -11,7 +11,7 @@ description: "kenyon/gitea_runtime 仓库开发与维护标准作业程序（SOP
 
 在修改现有 `runtime-<name>` 或新增运行时之前，按以下顺序逐项确认：
 
-1. **基础镜像选型**：严禁使用任何 Alpine 镜像；Node.js 系运行时统一使用 `node:22.23.0-trixie-slim`，Java 系使用 `bellsoft/liberica-openjdk-debian:17`。
+1. **基础镜像选型**：严禁使用任何 Alpine 镜像；Node.js 系运行时统一使用 `node:22.23.5-trixie-slim`，Java 系使用 `bellsoft/liberica-openjdk-debian:17`。
 2. **用户权限策略**：全部 3 个运行时（`base` / `maven` / `latex`）一律创建并使用统一非 root 用户 `appuser`（UID/GID `1001`），不再保留任何 `root` 运行时特例。
 3. **版本锁定与校验**：
    - 全局 `npm install -g` 必须显式固定版本号（如 `markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}`）；
