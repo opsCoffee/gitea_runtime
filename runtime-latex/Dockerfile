@@ -3,6 +3,7 @@
 # =================================================================
 
 # 构建参数
+# 说明：TINYTEX_VERSION 仅用于镜像 OCI 元数据标记，实际 TinyTeX 版本由上游官方安装脚本提供
 ARG NODE_VERSION=22.23.0
 ARG TINYTEX_VERSION=2026.04
 ARG TINYTEX_INSTALLER_URL=https://yihui.org/tinytex/install-bin-unix.sh
@@ -15,12 +16,15 @@ ARG BUILD_DATE
 # =================================================================
 FROM debian:13-slim AS tex-builder
 
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 ARG TINYTEX_INSTALLER_URL=https://yihui.org/tinytex/install-bin-unix.sh
 ARG TINYTEX_INSTALLER_SHA256=da22ffb50e2445c8afdeb01acb3c1508d4953eda822d01d4d6964ca45c89d765
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# 安装系统级依赖（包括 XeTeX 运行时依赖）
+# 安装系统级依赖（包括 XeTeX 运行时依赖；跟随 Debian 安全更新，不硬锁小版本）
+# hadolint ignore=DL3008
 RUN set -eux; \
     apt-get update && \
     apt-get upgrade -y && \
@@ -43,87 +47,63 @@ RUN set -eux; \
 # 步骤1：下载官方 TinyTeX 安装脚本并强制校验 SHA256 后显式执行
 RUN set -eux; \
     echo "Installing TinyTeX using official script..." && \
-    wget -O /tmp/install-tinytex.sh "$TINYTEX_INSTALLER_URL" && \
+    wget --progress=dot:giga -O /tmp/install-tinytex.sh "$TINYTEX_INSTALLER_URL" && \
     test -s /tmp/install-tinytex.sh && \
     test -n "$TINYTEX_INSTALLER_SHA256" && \
     echo "$TINYTEX_INSTALLER_SHA256  /tmp/install-tinytex.sh" | sha256sum -c - && \
     sh /tmp/install-tinytex.sh && \
     rm -f /tmp/install-tinytex.sh && \
-    # 创建架构无关的固定软链目录，兼容 amd64 与 arm64
-    TINYTEX_ARCH_BIN="$(dirname "$(find "$HOME/.TinyTeX/bin" -name tlmgr | head -n 1)")" && \
-    test -n "$TINYTEX_ARCH_BIN" && \
-    ln -sfn "$TINYTEX_ARCH_BIN" "$HOME/.TinyTeX/bin/default" && \
+    # 创建架构无关的固定软链目录，兼容 amd64 与 arm64（先校验 tlmgr 路径非空，避免 dirname "" 静默失效）
+    tlmgr_path="$(find "$HOME/.TinyTeX/bin" -name tlmgr | head -n 1)" && \
+    test -n "$tlmgr_path" && \
+    ln -sfn "$(dirname "$tlmgr_path")" "$HOME/.TinyTeX/bin/default" && \
     # 验证安装
     echo "Verifying TinyTeX installation..." && \
     export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     tlmgr --version && \
     echo "TinyTeX installation completed."
 
-# 步骤2：配置 tlmgr 并安装基础包
+# 步骤2：配置 tlmgr 并更新包数据库
 RUN set -eux; \
     export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Configuring tlmgr..." && \
-    # 配置 tlmgr 选项
     tlmgr option autobackup 0 && \
     tlmgr option docfiles 0 && \
     tlmgr option srcfiles 0 && \
-    # 更新包数据库
     tlmgr update --self && \
     echo "tlmgr configuration completed."
 
-# 步骤3：安装必要的 LaTeX 包（安装失败即阻断构建，确保核心宏包完整）
+# 步骤3：单次批量安装全部必需 LaTeX 与中文支持宏包（减少网络握手与包库重载，任一失败即阻断构建）
+# 说明：TeX Live 2026 中 xetex 已移入 collection-xetex；amsfonts 已涵盖 amssymb 常用符号
 RUN set -eux; \
     export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
-    echo "Installing essential LaTeX packages..." && \
-    install_package() { \
-        echo "Installing $1..."; \
-        tlmgr install "$1"; \
-    } && \
-    # 安装基础 LaTeX 包
-    install_package latex-bin && \
-    # TeX Live 2026: xetex 已移入 collection-xetex，单独安装会失败
-    install_package collection-xetex && \
-    # 安装常用数学包（分别安装，避免 amssymb 不存在的问题）
-    install_package amsmath && \
-    install_package amsfonts && \
-    # 注意：amssymb 在某些 TinyTeX 仓库中可能不存在，amsfonts 已包含相关符号
-    # install_package amssymb && \
-    # 安装页面布局包
-    install_package geometry && \
-    install_package fancyhdr && \
-    # 安装图形支持包
-    install_package graphicx && \
-    install_package xcolor && \
-    install_package parskip && \
-    install_package enumitem && \
-    install_package titlesec && \
-    install_package fontawesome5 && \
-    install_package hyperref && \
-    echo "Essential packages installation completed."
+    echo "Installing essential and Chinese LaTeX packages in a single batch..." && \
+    tlmgr install \
+        latex-bin \
+        collection-xetex \
+        amsmath \
+        amsfonts \
+        geometry \
+        fancyhdr \
+        graphicx \
+        xcolor \
+        parskip \
+        enumitem \
+        titlesec \
+        fontawesome5 \
+        hyperref \
+        xecjk \
+        ctex && \
+    echo "LaTeX packages installation completed."
 
-# 步骤4：安装中文支持包（安装失败即阻断构建）
-RUN set -eux; \
-    export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
-    echo "Installing Chinese support packages..." && \
-    install_package() { \
-        echo "Installing $1..."; \
-        tlmgr install "$1"; \
-    } && \
-    # 安装中文支持的核心包
-    install_package xecjk && \
-    install_package ctex && \
-    echo "Chinese support packages installation completed."
-
-# 步骤5：清理和验证
+# 步骤4：清理和验证
 RUN set -eux; \
     export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Performing cleanup and verification..." && \
-    # 清理不必要的文件
     rm -rf "$HOME/.TinyTeX/texmf-dist/doc" \
            "$HOME/.TinyTeX/texmf-dist/source" \
            "$HOME/.TinyTeX/tlpkg/backups" \
            "$HOME/.TinyTeX/tlpkg/temp" && \
-    # 验证安装
     echo "Verifying installation..." && \
     tlmgr --version && \
     xelatex --version && \
@@ -134,7 +114,9 @@ RUN set -eux; \
 # =================================================================
 FROM node:${NODE_VERSION}-trixie-slim
 
-# 重新声明运行时需要的构建参数
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# 重新声明运行时需要的构建参数（TINYTEX_VERSION 仅用于镜像元数据标记，实际版本由上游官方安装脚本提供）
 ARG NODE_VERSION=22.23.0
 ARG TINYTEX_VERSION=2026.04
 ARG GITEA_VERSION=dev
@@ -143,7 +125,7 @@ ARG BUILD_DATE
 # 使用 OCI 标准标签
 LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
       org.opencontainers.image.title="Gitea Runtime LaTeX" \
-      org.opencontainers.image.description="LaTeX document processing environment with Node.js ${NODE_VERSION} and TinyTeX ${TINYTEX_VERSION}" \
+      org.opencontainers.image.description="LaTeX document processing environment with Node.js ${NODE_VERSION} and TinyTeX (metadata tag ${TINYTEX_VERSION}; installed via official upstream script)" \
       org.opencontainers.image.version="${GITEA_VERSION}" \
       org.opencontainers.image.created="${BUILD_DATE}" \
       org.opencontainers.image.source="https://git.httpx.online/kenyon/gitea_runtime" \
@@ -159,7 +141,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Asia/Shanghai \
     PATH="/usr/local/TinyTeX/bin/default:$PATH"
 
-# 安装 TeX 运行所需的动态链接库和系统工具
+# 安装 TeX 运行所需的动态链接库和系统工具（跟随 Debian 安全更新，不硬锁小版本）
+# hadolint ignore=DL3008
 RUN set -eux; \
     apt-get update && \
     apt-get upgrade -y && \
@@ -189,9 +172,11 @@ RUN set -eux; \
 # 将精简后的 TinyTeX 复制到最终镜像
 COPY --from=tex-builder /root/.TinyTeX /usr/local/TinyTeX
 
-# 设置 TinyTeX 权限并创建必要目录
+# 设置 TinyTeX 权限并创建必要目录（先校验 tlmgr 路径非空，避免 dirname "" 静默失效）
 RUN set -eux; \
-    ln -sfn "$(dirname "$(find /usr/local/TinyTeX/bin -name tlmgr | head -n 1)")" /usr/local/TinyTeX/bin/default && \
+    tlmgr_path="$(find /usr/local/TinyTeX/bin -name tlmgr | head -n 1)" && \
+    test -n "$tlmgr_path" && \
+    ln -sfn "$(dirname "$tlmgr_path")" /usr/local/TinyTeX/bin/default && \
     chown -R appuser:nodejs /usr/local/TinyTeX && \
     mkdir -p /app /home/appuser /home/appuser/tmp && \
     chown -R appuser:nodejs /app /home/appuser && \

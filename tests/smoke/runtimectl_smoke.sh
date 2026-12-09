@@ -39,11 +39,11 @@ check_absent_with_self_test() {
     local target_file="$4"
 
     echo "[PASS-CHECK] $description"
-    if ! grep -Eq "$pattern" <<< "$positive_sample"; then
+    if ! grep -Eq -- "$pattern" <<< "$positive_sample"; then
         echo "断言自检失败（正例未命中）: $description" >&2
         exit 1
     fi
-    if grep -Eq "$pattern" "$target_file"; then
+    if grep -Eq -- "$pattern" "$target_file"; then
         echo "回归检查失败（检测到禁止模式）: $description ($target_file)" >&2
         exit 1
     fi
@@ -170,6 +170,76 @@ EOF
     fi
 }
 
+check_latex_dockerfile_hardening() {
+    echo "[PASS-CHECK] runtime-latex/Dockerfile 判空 tlmgr_path 且使用单次批量 tlmgr install"
+    local latex_df="$REPO_ROOT/runtime-latex/Dockerfile"
+    local tlmgr_guard_count
+    local tlmgr_install_count
+
+    # shellcheck disable=SC2016
+    tlmgr_guard_count=$(grep -c 'test -n "\$tlmgr_path"' "$latex_df" || true)
+    if [[ "$tlmgr_guard_count" -lt 2 ]]; then
+        echo "回归检查失败: runtime-latex/Dockerfile 缺少 Stage 1/2 两处 tlmgr_path 判空校验 (当前: $tlmgr_guard_count)" >&2
+        exit 1
+    fi
+
+    tlmgr_install_count=$(grep -Ev '^[[:space:]]*#' "$latex_df" | grep -c 'tlmgr install' || true)
+    if [[ "$tlmgr_install_count" -ne 1 ]]; then
+        echo "回归检查失败: runtime-latex/Dockerfile 应仅执行单次批量 tlmgr install (当前: $tlmgr_install_count)" >&2
+        exit 1
+    fi
+}
+
+check_security_single_trivy_scan() {
+    echo "[PASS-CHECK] security scan_with_trivy 仅执行单次 trivy 扫描并由 jq 生成文本摘要与基线对比"
+    local sec_mock_bin="$TMP_DIR/sec-mock-bin"
+    local sec_report_dir="$TMP_DIR/sec-mock-report"
+    local call_log="$TMP_DIR/trivy-calls.log"
+    mkdir -p "$sec_mock_bin" "$sec_report_dir"
+
+    cat > "$sec_mock_bin/docker" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "image" && "${2:-}" == "inspect" ]]; then
+    exit 0
+fi
+exit 1
+EOF
+    cat > "$sec_mock_bin/trivy" <<EOF
+#!/usr/bin/env bash
+echo "\$*" >> "$call_log"
+out=""
+while [[ \$# -gt 0 ]]; do
+    if [[ "\$1" == "--output" ]]; then
+        out="\$2"
+        shift 2
+    else
+        shift
+    fi
+done
+cat > "\$out" <<'JSON'
+{"Results":[{"Vulnerabilities":[{"Severity":"HIGH","VulnerabilityID":"CVE-2026-0001","PkgName":"openssl","InstalledVersion":"3.0.0","FixedVersion":"3.0.1"}]}]}
+JSON
+EOF
+    chmod +x "$sec_mock_bin/docker" "$sec_mock_bin/trivy"
+
+    PATH="${sec_mock_bin}:${PATH}" "${CLI[@]}" security --only markdown --tools trivy --baseline --compare --report-dir "$sec_report_dir" >/dev/null
+
+    local call_count
+    call_count=$(wc -l < "$call_log")
+    if [[ "$call_count" -ne 1 ]]; then
+        echo "回归检查失败: scan_with_trivy 调用了 ${call_count} 次 trivy（预期 1 次）" >&2
+        exit 1
+    fi
+    if ! grep -Fq 'CVE-2026-0001' "$sec_report_dir/markdown/trivy-gitea-runtime-markdown.txt"; then
+        echo "回归检查失败: jq 未正确从 JSON 渲染 trivy 文本摘要表" >&2
+        exit 1
+    fi
+    if [[ ! -f "$sec_report_dir/baseline.json" || ! -f "$sec_report_dir/comparison.md" ]]; then
+        echo "回归检查失败: security --baseline / --compare 未生成基线与比较报告" >&2
+        exit 1
+    fi
+}
+
 run_ok "顶层帮助" "${CLI[@]}" --help
 run_ok "build 帮助" "${CLI[@]}" build --help
 run_ok "build dry-run" "${CLI[@]}" build --only markdown,maven --dry-run --platforms linux/amd64
@@ -189,6 +259,26 @@ check_run_outside_repo_root
 check_version_bump_and_release_clean_stdout
 check_version_changelog_no_duplication
 check_version_changelog_preserves_unreleased
+check_latex_dockerfile_hardening
+check_security_single_trivy_scan
+# shellcheck disable=SC2016
+check_absent_with_self_test \
+    "runtime-latex/Dockerfile 不再直接嵌套 dirname \$(find" \
+    'dirname[[:space:]]+"\$\(find' \
+    'ln -sfn "$(dirname "$(find /usr/local/TinyTeX/bin -name tlmgr | head -n 1)")" /usr/local/TinyTeX/bin/default' \
+    "$REPO_ROOT/runtime-latex/Dockerfile"
+# shellcheck disable=SC2016
+check_absent_with_self_test \
+    "runtime-latex/Dockerfile 不再定义 install_package() 逐个循环" \
+    'install_package[[:space:]]*\(\)' \
+    'install_package() { tlmgr install "$1"; }' \
+    "$REPO_ROOT/runtime-latex/Dockerfile"
+# shellcheck disable=SC2016
+check_absent_with_self_test \
+    "security 不再执行重复的 trivy table/sarif 扫描" \
+    '--format[[:space:]]+(table|sarif)' \
+    'trivy image --format table --severity "$SEVERITY_LEVELS" "$image_ref"' \
+    "$REPO_ROOT/scripts/commands/security.sh"
 # shellcheck disable=SC2016
 check_absent_with_self_test \
     "performance 不使用已废弃的 .VirtualSize" \
