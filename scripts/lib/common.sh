@@ -36,7 +36,7 @@ require_value() {
     local option="$1"
     local value="${2-}"
 
-    if [[ -z "$value" || "$value" == -* ]]; then
+    if [[ $# -lt 2 || -z "$value" ]]; then
         error_exit "${option} 需要提供参数值"
     fi
 }

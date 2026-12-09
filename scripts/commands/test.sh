@@ -130,7 +130,7 @@ EOF
 Hello, LaTeX!
 \end{document}
 EOF
-            TEST_COMMAND=(xelatex -interaction=nonstopmode -halt-on-error document.tex)
+            TEST_COMMAND=(bash -c 'cp /workspace/document.tex /tmp/document.tex && xelatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp /tmp/document.tex')
             ;;
         template)
             mkdir -p "$TEMP_DIR/templates"
@@ -186,7 +186,7 @@ EOF
   <version>1.0.0</version>
 </project>
 EOF
-            TEST_COMMAND=(bash -c 'unzip -v >/dev/null && mvn -q -DskipTests help:evaluate -Dexpression=project.artifactId -DforceStdout')
+            TEST_COMMAND=(bash -c 'java -version && node --version && npm --version && unzip -v >/dev/null && mvn -q -DskipTests help:evaluate -Dexpression=project.artifactId -DforceStdout')
             ;;
         *)
             error_exit "未为 runtime ${CURRENT_RUNTIME} 定义测试命令"
