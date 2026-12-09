@@ -19,11 +19,11 @@ LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
       org.opencontainers.image.description="Base Node.js ${NODE_VERSION} runtime environment for Gitea Actions with essential development tools" \
       org.opencontainers.image.version="${GITEA_VERSION}" \
       org.opencontainers.image.created="${BUILD_DATE}" \
-      org.opencontainers.image.source="https://git.httpx.online/kenyon/gitea-runtime" \
-      org.opencontainers.image.documentation="https://git.httpx.online/kenyon/gitea-runtime/src/branch/main/runtime-base/README.md" \
+      org.opencontainers.image.source="https://git.httpx.online/kenyon/gitea_runtime" \
+      org.opencontainers.image.documentation="https://git.httpx.online/kenyon/gitea_runtime/src/branch/main/runtime-base/README.md" \
       org.opencontainers.image.vendor="Gitea Runtime Project" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.url="https://git.httpx.online/kenyon/gitea-runtime"
+      org.opencontainers.image.url="https://git.httpx.online/kenyon/gitea_runtime"
 
 # 设置环境变量
 ENV DEBIAN_FRONTEND=noninteractive \
