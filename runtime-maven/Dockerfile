@@ -10,6 +10,15 @@ ARG NODE_VERSION=22.23.5
 # =================================================================
 FROM bellsoft/liberica-openjdk-debian:17 AS jdk-source
 
+# 按架构无关路径拆分 JDK（lib/modules 与其余文件分两层），避免单层压缩体积接近 Cloudflare 100 MB 上传上限
+RUN set -eux; \
+    JAVAC_PATH="$(find /usr/lib/jvm -maxdepth 3 -path '*/bin/javac' \( -type f -o -type l \) -print -quit)"; \
+    test -n "${JAVAC_PATH}"; \
+    JDK_DIR="$(dirname "$(dirname "${JAVAC_PATH}")")"; \
+    mkdir -p /opt/jdk-base /opt/jdk-modules/lib; \
+    mv "${JDK_DIR}/lib/modules" /opt/jdk-modules/lib/modules; \
+    mv "${JDK_DIR}"/* /opt/jdk-base/
+
 # =================================================================
 # 第二阶段：运行时阶段（与其余 runtime 共享 Debian 13 Trixie + Node.js 基座）
 # =================================================================
@@ -48,18 +57,12 @@ ENV PATH="${JAVA_HOME}/bin:${PATH}"
 # 启用 bash pipefail 以保证管道命令失败时立即中止构建
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# 从 Liberica JDK 镜像复制完整 JDK 目录
-COPY --from=jdk-source /usr/lib/jvm /usr/lib/jvm
+# 分两层复制 Liberica JDK 到固定架构无关路径（/usr/lib/jvm/default-jdk），确保单层远低于 100 MB
+COPY --from=jdk-source /opt/jdk-base /usr/lib/jvm/default-jdk
+COPY --from=jdk-source /opt/jdk-modules/lib/modules /usr/lib/jvm/default-jdk/lib/modules
 
-# 建立架构无关 JDK 软链，安装构建常用工具、Maven 及固定版本 npm
+# 安装构建常用工具、Maven 及固定版本 npm
 RUN set -eux; \
-    # 探测 JDK 安装路径并建立架构无关的固定软链（兼容 amd64/arm64）
-    JAVAC_PATH="$(find /usr/lib/jvm -maxdepth 3 -path '*/bin/javac' \( -type f -o -type l \) -print -quit)"; \
-    test -n "${JAVAC_PATH}"; \
-    JDK_DIR="$(dirname "$(dirname "${JAVAC_PATH}")")"; \
-    if [ "${JDK_DIR}" != "/usr/lib/jvm/default-jdk" ]; then \
-        ln -sfn "${JDK_DIR}" /usr/lib/jvm/default-jdk; \
-    fi; \
     apt-get update && \
     apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \

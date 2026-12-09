@@ -96,7 +96,7 @@ RUN set -eux; \
         ctex && \
     echo "LaTeX packages installation completed."
 
-# 步骤4：清理和验证
+# 步骤4：清理、验证并按子树拆分，确保最终镜像单层压缩体积远低于 100 MB（适配 Cloudflare 代理上限）
 RUN set -eux; \
     export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Performing cleanup and verification..." && \
@@ -107,7 +107,11 @@ RUN set -eux; \
     echo "Verifying installation..." && \
     tlmgr --version && \
     xelatex --version && \
-    echo "TinyTeX installation and cleanup completed successfully."
+    mkdir -p /opt/tinytex-split/core /opt/tinytex-split/tex /opt/tinytex-split/fonts && \
+    mv "$HOME/.TinyTeX/texmf-dist/fonts"/* /opt/tinytex-split/fonts/ && \
+    mv "$HOME/.TinyTeX/texmf-dist/tex"/* /opt/tinytex-split/tex/ && \
+    mv "$HOME/.TinyTeX"/* /opt/tinytex-split/core/ && \
+    echo "TinyTeX installation, cleanup and layer split completed successfully."
 
 # =================================================================
 # 第二阶段：构建最终的 Node.js + TeX 运行时镜像
@@ -141,7 +145,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Asia/Shanghai \
     PATH="/usr/local/TinyTeX/bin/default:$PATH"
 
-# 安装 TeX 运行所需的动态链接库和系统工具（跟随 Debian 安全更新，不硬锁小版本）
+# 安装 TeX 运行所需的动态链接库、系统工具并创建非 root 用户（与大体积中文字体分层，避免单层超 100 MB）
 # hadolint ignore=DL3008
 RUN set -eux; \
     apt-get update && \
@@ -152,32 +156,36 @@ RUN set -eux; \
         libfreetype6 \
         fontconfig \
         fonts-liberation \
-        fonts-noto-cjk \
         tzdata \
         curl \
         bash \
         ca-certificates && \
-    # 设置时区
     ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo "Asia/Shanghai" > /etc/timezone && \
-    # 清理缓存
+    groupadd -g 1001 nodejs && \
+    useradd -r -u 1001 -g nodejs appuser && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-# 创建非 root 用户（使用与项目一致的 UID/GID）
+# 独立安装中文字体层，避免与基础运行库合并导致单层体积过大
+# hadolint ignore=DL3008,DL3059
 RUN set -eux; \
-    groupadd -g 1001 nodejs && \
-    useradd -r -u 1001 -g nodejs appuser
+    apt-get update && \
+    apt-get install -y --no-install-recommends fonts-noto-cjk && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-# 将精简后的 TinyTeX 复制到最终镜像
-COPY --from=tex-builder /root/.TinyTeX /usr/local/TinyTeX
+# 使用 COPY --chown 分三层复制 TinyTeX，彻底消除 chown -R 导致的双倍层复制与单层超 100 MB 问题
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/core /usr/local/TinyTeX
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/tex /usr/local/TinyTeX/texmf-dist/tex
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/fonts /usr/local/TinyTeX/texmf-dist/fonts
 
-# 设置 TinyTeX 权限并创建必要目录（先校验 tlmgr 路径非空，避免 dirname "" 静默失效）
+# 建立架构无关 tlmgr/xelatex 软链并创建工作目录（先校验 tlmgr 路径非空，避免 dirname "" 静默失效）
 RUN set -eux; \
     tlmgr_path="$(find /usr/local/TinyTeX/bin -name tlmgr | head -n 1)" && \
     test -n "$tlmgr_path" && \
     ln -sfn "$(dirname "$tlmgr_path")" /usr/local/TinyTeX/bin/default && \
-    chown -R appuser:nodejs /usr/local/TinyTeX && \
+    chown -h appuser:nodejs /usr/local/TinyTeX/bin/default && \
     mkdir -p /app /home/appuser /home/appuser/tmp && \
     chown -R appuser:nodejs /app /home/appuser && \
     chmod 755 /home/appuser/tmp
