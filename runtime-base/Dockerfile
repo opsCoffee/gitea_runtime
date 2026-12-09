@@ -5,15 +5,15 @@
 
 # 全局构建参数（供各阶段 FROM 与依赖版本引用）
 ARG NODE_VERSION=22.23.5
-ARG MARKDOWNLINT_CLI2_VERSION=0.24.0
-ARG NUCLEI_VERSION=v3.9.0
+ARG MARKDOWNLINT_CLI2_VERSION=0.24.2
+ARG NUCLEI_VERSION=v3.11.1
 
 # =================================================================
 # Stage 1 (go-builder): 编译 Nuclei 与 generate-checksum
 # =================================================================
 FROM golang:1.26-trixie AS go-builder
 
-ARG NUCLEI_VERSION=v3.9.0
+ARG NUCLEI_VERSION=v3.11.1
 
 WORKDIR /go/src
 
@@ -28,7 +28,7 @@ RUN set -eux; \
 # =================================================================
 FROM node:${NODE_VERSION}-trixie-slim AS node-builder
 
-ARG MARKDOWNLINT_CLI2_VERSION=0.24.0
+ARG MARKDOWNLINT_CLI2_VERSION=0.24.2
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=en_US.UTF-8 \

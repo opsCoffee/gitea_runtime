@@ -77,7 +77,7 @@ jobs:
 ## 预装工具与环境
 
 - 环境变量：`DEBIAN_FRONTEND`、`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`、`PYTHONUNBUFFERED`
-- 运行与校验工具：`node`、`npm`、`markdownlint-cli2@0.24.0`（含 `markdownlint-cli2.mjs` 软链）、`nuclei@v3.9.0`、`generate-checksum@v3.9.0`、`apkg-build`（`/usr/local/bin/apkg-build`）
+- 运行与校验工具：`node`、`npm`、`markdownlint-cli2@0.24.2`（含 `markdownlint-cli2.mjs` 软链）、`nuclei@v3.11.1`、`generate-checksum@v3.11.1`、`apkg-build`（`/usr/local/bin/apkg-build`）
 - 辅助工具：`bash`、`curl`、`git`、`openssh-client`、`rsync`、`python3`（含 `/usr/bin/python` 软链）、`jq`、`zip`、`unzip`、`shellcheck`、`dos2unix`、`perl`、`tzdata`、`ca-certificates`
 
 ## 安全与维护
