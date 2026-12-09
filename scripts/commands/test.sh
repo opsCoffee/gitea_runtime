@@ -161,7 +161,7 @@ EOF
             cat > "$TEMP_DIR/index.js" <<'EOF'
 console.log('base-runtime-ok');
 EOF
-            TEST_COMMAND=(node index.js)
+            TEST_COMMAND=(bash -c "rsync --version >/dev/null && node index.js")
             ;;
         maven)
             cat > "$TEMP_DIR/pom.xml" <<'EOF'

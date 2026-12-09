@@ -47,6 +47,7 @@ RUN set -eux; \
         bash \
         git \
         openssh-client \
+        rsync \
         tzdata \
         ca-certificates && \
     # 设置时区
