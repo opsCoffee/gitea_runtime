@@ -69,14 +69,17 @@ jobs:
         runtime: [markdown, asustor, template, latex, base, maven]
     outputs:
       image_tag: ${{ steps.get_sha.outputs.sha }}
+      date_tag: ${{ steps.get_sha.outputs.date_tag }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Get commit SHA
+      - name: Get commit SHA and CalVer date tag
         id: get_sha
-        run: echo "sha=$(echo ${GITHUB_SHA::7})" >> $GITHUB_OUTPUT
+        run: |
+          echo "sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          echo "date_tag=v$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
 
       - name: Set image variables
         run: |
@@ -96,8 +99,8 @@ jobs:
             export BUILDX_NO_DEFAULT_ATTESTATIONS=1
           fi
           # 使用单平台构建并打短 SHA 临时标签，以便加载到本地 Docker daemon 完成测试与安全扫描；
-          # 正式发布阶段的 OCI GITEA_VERSION 与不可变标签统一在 push-release 中设为 CalVer vYYYYMMDD。
-          bash ./scripts/runtimectl.sh build --only ${{ matrix.runtime }} --tag ${{ steps.get_sha.outputs.sha }} --platforms linux/amd64
+          # 同步注入 CalVer vYYYYMMDD 作为 OCI GITEA_VERSION，确保单架构（latex）与多架构发布路径版本标识一致。
+          GITEA_VERSION="${{ steps.get_sha.outputs.date_tag }}" bash ./scripts/runtimectl.sh build --only ${{ matrix.runtime }} --tag ${{ steps.get_sha.outputs.sha }} --platforms linux/amd64
           
       - name: Export built image
         run: |
@@ -204,9 +207,9 @@ jobs:
       - name: Set image variables
         id: vars
         run: |
-          echo "sha=$(echo ${GITHUB_SHA::7})" >> $GITHUB_OUTPUT
-          echo "date=$(date -u +%Y%m%d)" >> $GITHUB_OUTPUT
-          echo "IMAGE_REPO=${{ env.REGISTRY }}/${{ env.REGISTRY_NAMESPACE }}/gitea-runtime-${{ matrix.runtime }}" >> $GITHUB_ENV
+          echo "sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          echo "IMAGE_REPO=${{ env.REGISTRY }}/${{ env.REGISTRY_NAMESPACE }}/gitea-runtime-${{ matrix.runtime }}" >> "$GITHUB_ENV"
 
       # 下载已构建和测试过的镜像（仅单架构发布的 latex 需要复用 tar 制品）
       - name: Download tested image artifact
@@ -218,6 +221,7 @@ jobs:
       - name: Push release images with CalVer (vYYYYMMDD) and latest tags
         run: |
           # 统一使用 UTC CalVer (vYYYYMMDD) 作为不可变版本标签与 OCI GITEA_VERSION，并同步推送 :latest
-          DATE_TAG="v${{ steps.vars.outputs.date }}"
+          DATE_TAG="${{ needs.build.outputs.date_tag }}"
+          DATE_TAG="${DATE_TAG:-v${{ steps.vars.outputs.date }}}"
           chmod +x ./scripts/ci/push_release_image.sh
           ./scripts/ci/push_release_image.sh "${{ matrix.runtime }}" "$IMAGE_REPO" "${{ needs.build.outputs.image_tag }}" "$DATE_TAG"
