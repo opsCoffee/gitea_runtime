@@ -1,6 +1,6 @@
 # Gitea Runtime
 
-面向 Gitea Actions Runner 的标准化容器运行时镜像集与统一构建/测试/发布工具链。通过将常用工具链预装至基于 Debian Trixie Slim（及 Liberica JDK 17）的多架构非 root 镜像，消除流水线冷启动耗时并固化供应链安全门禁。
+面向 Gitea Actions Runner 的标准化容器运行时镜像集与统一构建/测试/发布工具链（当前仓库版本 `2.0.0`）。通过将常用工具链预装至基于 Debian Trixie Slim（及 Liberica JDK 17）的多架构非 root 镜像，消除流水线冷启动耗时并固化供应链安全门禁。
 
 ## 文档导航
 
@@ -11,7 +11,7 @@
 - [02 架构（Architecture）](docs/content/docs/architecture/_index.md)：三大运行时矩阵、分层脚本架构、GitHub Actions 链路与安全边界
 - [03 设计（Design）](docs/content/docs/design/_index.md)：核心 ADR 账本、[Dockerfile 风格规范](docs/content/docs/design/dockerfile-style.md)、版本与 CLI 契约
 - [04 实现（Implementation）](docs/content/docs/implementation/_index.md)：`runtimectl.sh`、多阶段构建、`apkg-build` 与 TinyTeX 多架构方案
-- [05 测试（Testing）](docs/content/docs/testing/_index.md)：静态安全门禁、CLI 冒烟回归、功能测试与 Trivy 扫描
+- [05 测试（Testing）](docs/content/docs/testing/_index.md)：静态安全门禁、冒烟回归、`container-structure-test` 结构契约与 Trivy 扫描
 - [06 历史（History）](docs/content/docs/history/_index.md)：2024–2026 演进时间轴与优化/踩坑账本
 
 ## 运行时矩阵
@@ -26,29 +26,24 @@
 
 ## 快速命令
 
-项目所有本地构建、测试与分析统一通过 [scripts/runtimectl.sh](scripts/runtimectl.sh) 执行：
+项目本地日常开发、静态校验与文档构建统一通过根目录 [justfile](justfile) 编排，镜像构建与容器功能测试通过精简后的 [scripts/runtimectl.sh](scripts/runtimectl.sh)（`build` / `test`）或 `docker buildx bake` 执行：
 
 ```bash
-# 查看帮助与支持的命令
-./scripts/runtimectl.sh help
+# 查看全部 just 开发命令
+just --list
+
+# 运行全量静态检查（bash -n、shellcheck、hadolint、YAML 校验、可选 actionlint、安全与配置校验）
+just lint
+
+# 运行 CLI 与 apkg-build 端到端冒烟测试
+just test
 
 # 构建与测试单个或多个 runtime
 ./scripts/runtimectl.sh build --only base,maven --platforms linux/amd64
 ./scripts/runtimectl.sh test --only base,maven
 
-# 安全扫描、性能分析与快速流水线
-./scripts/runtimectl.sh security --only base --dry-run
-./scripts/runtimectl.sh performance --only base --analyze-only --report-dir /tmp/perf
-./scripts/runtimectl.sh pipeline --only base,maven --quick
-```
-
-## 本地门禁校验
-
-```bash
-./scripts/ci/verify_workflow_config.sh
-./scripts/ci/verify_dockerfile_safety.sh
-bash ./tests/smoke/runtimectl_smoke.sh
-bash ./tests/smoke/apkg_build_test.sh
+# 使用 docker-bake.hcl 并发构建预览或执行
+just bake --print
 ```
 
 ## 仓库结构
@@ -57,10 +52,14 @@ bash ./tests/smoke/apkg_build_test.sh
 gitea_runtime/
 ├── README.md                  # 项目总览与快速入口
 ├── AGENTS.md                  # 代理工程红线与文档路由
+├── VERSION                    # 仓库工具链 SemVer 版本（2.0.0）
+├── CHANGELOG.md               # 版本变更日志
+├── justfile                   # 统一本地开发与门禁入口
+├── docker-bake.hcl            # 声明式 Buildx Bake 并发构建配置
 ├── .agents/skills/            # 仓库级开发 SOP 技能
 ├── docs/                      # 自包含 Hugo + OINK 六维文档站
-├── scripts/                   # runtimectl.sh、commands/、lib/、ci/
-├── tests/                     # CLI/apkg-build 冒烟测试与结构测试契约
+├── scripts/                   # runtimectl.sh、commands/{build,test}.sh、lib/、ci/
+├── tests/                     # CLI/apkg-build 冒烟测试与 container-structure-test 契约
 └── runtime-{base,maven,latex}/
 ```
 

@@ -1,6 +1,6 @@
 ---
-title: 安全扫描、性能分析与优化检查
-description: Trivy SARIF 漏洞阻断门禁、performance 指标采集与 optimize 静态分析说明。
+title: 安全扫描与供应链证明门禁
+description: Trivy SARIF 漏洞阻断门禁、container-structure-test 契约校验与多架构 SBOM/SLSA Provenance 供应链证明。
 weight: 30
 ---
 
@@ -10,22 +10,27 @@ weight: 30
 
 - **阻断级别**：`severity: 'CRITICAL,HIGH'` + `exit-code: '1'`；
 - **降噪策略**：`ignore-unfixed: true`（仅阻断已有上游补丁可修复的高危/严重漏洞）；
-- **报告归档**：导出 SARIF 文件并上传至 Code Scanning。
+- **报告归档**：导出 SARIF 文件并经 `github/codeql-action/upload-sarif@v4` 上传至 Code Scanning。
 
-本地可通过 `./scripts/runtimectl.sh security --only <runtime>` 调用本地 Trivy/Grype/Docker Scout（宿主未安装时会尝试通过 Docker 拉取 Trivy 镜像）。
-
-## 2. 性能分析（`runtimectl.sh performance`）
-
-用于统计镜像压缩/解压体积、镜像层数与容器冷启动耗时，并输出 Markdown 报告：
+本地如需复现相同漏洞基线，可直接调用 Trivy CLI 扫描本地标签镜像：
 
 ```bash
-# 仅静态分析镜像体积与层数（依赖宿主 numfmt）
-./scripts/runtimectl.sh performance --only base --analyze-only --report-dir /tmp/perf
-
-# 完整性能基准（额外依赖宿主 bc）
-./scripts/runtimectl.sh performance --only base --report-dir /tmp/perf
+trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 \
+  git.httpx.online/kenyon/gitea-runtime-base:test-local
 ```
 
-## 3. Dockerfile 静态优化建议（`runtimectl.sh optimize`）
+## 2. 供应链证明（SBOM & SLSA Provenance）
 
-`./scripts/runtimectl.sh optimize --only <runtime> --report-file /tmp/opt.md` 用于扫描镜像层结构、缓存清理与元数据规范并生成分析报告，不会改写或污染工作树中的 Dockerfile。
+在 `push-release` 阶段，多架构发布的 `base` 与 `maven` 运行时通过 `docker/build-push-action@v6` 强制附加供应链元数据：
+
+- `sbom: true`：自动生成并随镜像索引推送 SPDX SBOM；
+- `provenance: mode=max`：附加完整构建参数与来源上下文的 SLSA Provenance 证明；
+- `latex` 单架构复用路径通过 `scripts/ci/push_release_image.sh` 校验 OCI `org.opencontainers.image.version` 与当日 UTC CalVer `vYYYYMMDD` 严格一致后推送。
+
+## 3. 镜像体积与结构治理
+
+原本地 `runtimectl.sh security`、`performance` 与 `optimize` 子命令已于 `2.0.0` 归档清理，改为由以下标准化工具承接：
+
+- **静态最佳实践**：Hadolint（`.hadolint.yaml`）+ `verify_dockerfile_safety.sh`；
+- **结构与契约断言**：`tests/structure/runtime-{base,maven,latex}.yaml`（`container-structure-test`）；
+- **镜像层与体积巡检**：本地按需使用 `docker history` / `docker image inspect` 核查层体积变化。

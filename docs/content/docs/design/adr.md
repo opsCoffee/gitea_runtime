@@ -8,7 +8,7 @@ weight: 10
 
 - **状态**：已采纳（长期生效）
 - **背景**：本仓库产出的镜像直接服务于自建 Gitea Actions Runner。若由自建 Gitea Runner 自身执行多架构 Buildx 构建与大镜像（如 LaTeX）打包，不仅存在循环依赖风险，还会挤占宿主机算力与磁盘 I/O。
-- **决策**：所有运行时镜像的构建、测试、Trivy 扫描与推送统一由 `.github/workflows/build.yml` 交由 GitHub Actions 执行，最终推送至 `git.httpx.online/kenyon`。
+- **决策**：所有运行时镜像的构建、结构测试、功能验证、Trivy 扫描与推送统一由 `.github/workflows/build.yml` 交由 GitHub Actions 执行，最终推送至 `git.httpx.online/kenyon`。
 - **后果**：仓库内不设 `.gitea/workflows/` 镜像构建流水线；改动镜像后通过 GitHub Actions 完成发布。
 
 ## ADR-002：全面禁用 Alpine，统一采用 Debian Trixie Slim
@@ -35,16 +35,16 @@ weight: 10
 - **决策**：
   1. `runtime-latex` 通过 `TinyTeX/bin/default` 软链解耦架构路径，且 `TINYTEX_INSTALLER_SHA256` 强制设置默认校验值；
   2. 禁用 `curl|sh` / `wget|sh`，Maven 使用 SHA512 校验，NodeSource 使用显式 GPG keyring，npm/Go 工具全部固定版本号；
-  3. 10 项 OCI 标签统一指向真实仓库名 `kenyon/gitea_runtime` 与 `master` 分支文档链接，所有规则由 `verify_dockerfile_safety.sh`（含正例自检）强制阻断。
+  3. 10 项 OCI 标签统一指向真实仓库名 `kenyon/gitea_runtime` 与 `master` 分支文档链接，所有规则由 `verify_dockerfile_safety.sh`（含正例自检）与 CI 的 Hadolint、ShellCheck、`container-structure-test`、Trivy SARIF 强制阻断。
 
 ## ADR-005：镜像 CalVer `vYYYYMMDD` + `latest` 与仓库 SemVer `VERSION` 解耦
 
-- **状态**：已采纳（PR #7、PR #10）
+- **状态**：已采纳（PR #7、PR #10、2.0.0 里程碑）
 - **背景**：容器镜像因底层 OS 安全补丁每周滚动重建，若与仓库工具链的 SemVer 强绑定，会导致版本号语义混乱；同时下游十余个仓库若硬编码日期标签，每次基础镜像更新都需要逐仓改 workflow。
 - **决策**：
   - **提供方（镜像）**：CI 发布统一生成 UTC CalVer `vYYYYMMDD` 作为不可变标签与 OCI `org.opencontainers.image.version`（含 `latex` 单架构复用路径），并同步推送 `:latest`；
   - **消费者（下游）**：所有业务仓库统一引用 `:latest`，`vYYYYMMDD` 仅用于回滚与审计；
-  - **仓库自身**：根目录 `VERSION`（当前 `1.0.0`）与 `scripts/runtimectl.sh version` 继续以 SemVer 管理工具链与仓库演进。
+  - **仓库自身**：根目录 `VERSION`（当前 `2.0.0`）与 `CHANGELOG.md` 继续以 SemVer 独立记录仓库架构与工具链演进。
 
 ## ADR-006：运行时 6 → 3 收敛与 `asustor` 去 root 降权
 

@@ -1,6 +1,6 @@
 ---
 title: 静态安全与配置一致门禁
-description: verify_dockerfile_safety.sh、verify_workflow_config.sh、hadolint 与 bash -n / shellcheck 静态检查详解。
+description: verify_dockerfile_safety.sh、verify_workflow_config.sh、hadolint、shellcheck、YAML 与 actionlint 静态检查详解。
 weight: 10
 ---
 
@@ -28,10 +28,18 @@ weight: 10
 - 校验 `build`、`test`、`push-release` 三个矩阵均包含完整的 `base, maven, latex`；
 - 校验 workflow 中强制调用了配置校验、CLI 冒烟测试、统一 `runtimectl.sh build/test`、`push_release_image.sh` 以及 Trivy 阻断参数（`exit-code: '1'`、`ignore-unfixed: true`）。
 
-## 3. Shell 语法、ShellCheck 与 Hadolint 校验
+## 3. ShellCheck、Hadolint、YAML 与 `actionlint` 校验
+
+CI 的 `verify-config` 阶段与本地 `just lint` 统一执行全量静态检查（动态枚举 `scripts/` 与 `tests/smoke/` 下的 `.sh` 脚本及 `runtime-base/apkg-build`）：
 
 ```bash
-bash -n scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/*.sh runtime-base/apkg-build
-shellcheck -x scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/*.sh runtime-base/apkg-build
+# 推荐：一键运行全量静态门禁
+just lint
+
+# 或分步执行
+find scripts tests/smoke -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
+find scripts tests/smoke -type f -name '*.sh' -print0 | xargs -0 shellcheck -x
+shellcheck -x runtime-base/apkg-build
 hadolint --config .hadolint.yaml --failure-threshold error runtime-*/Dockerfile
+actionlint .github/workflows/build.yml
 ```

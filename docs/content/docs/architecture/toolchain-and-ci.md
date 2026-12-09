@@ -1,47 +1,48 @@
 ---
 title: 分层工具链与 CI/CD 发布架构
-description: scripts/ 分层职责划分与 GitHub Actions 构建、测试、发布四阶段流水线。
+description: justfile 开发入口、scripts/ 精简分层职责与 GitHub Actions 构建、结构测试、安全扫描与发布四阶段流水线。
 weight: 20
 ---
 
-## 分层脚本架构
+## 分层脚本架构与 `justfile` 编排
 
-项目将本地操作与 CI 适配严格收口在 `scripts/` 下，禁止在仓库根目录散落多入口脚本：
+项目将本地镜像构建与测试收口在精简后的 `scripts/` 下，并通过根目录 `justfile` 编排静态检查、冒烟测试、Buildx Bake 与文档构建，禁止在仓库根目录散落多入口 shell 脚本：
 
 ```filetree {title="scripts/"}
 - scripts/
-  - runtimectl.sh               # 唯一 CLI 入口，路由 7 个子命令
-  - commands/                   # 单命令单文件实现
-    - build.sh                  # Docker Buildx 构建封装
-    - test.sh                   # 容器功能与工具链验证
-    - security.sh               # Trivy / Grype / Docker Scout 扫描
-    - performance.sh            # 镜像体积、层数与启动性能分析
-    - optimize.sh               # Dockerfile 静态优化建议报告
-    - pipeline.sh               # 串联本地多阶段流水线
-    - version.sh                # 仓库 VERSION / CHANGELOG SemVer 管理
-  - lib/                        # 可复用共享库
-    - config.sh                 # 共享常量（Registry、默认平台、SUPPORTED_RUNTIMES）
-    - common.sh                 # 日志、参数校验、命令打印
-    - runtime.sh                # runtime 名称解析与镜像命名
-    - report.sh                 # Markdown 报告组装
-  - ci/                         # GitHub Actions 专用适配层
-    - verify_workflow_config.sh # 校验 workflow 与 config.sh 一致性
+  - runtimectl.sh                 # 唯一 CLI 入口，路由 build / test 核心子命令
+  - commands/                     # 单命令单文件实现
+    - build.sh                    # Docker Buildx 构建封装
+    - test.sh                     # 容器功能与工具链验证
+  - lib/                          # 可复用共享库
+    - config.sh                   # 共享常量（Registry、默认平台、SUPPORTED_RUNTIMES）
+    - common.sh                   # 日志、参数校验、命令打印
+    - runtime.sh                  # runtime 名称解析与镜像命名
+  - ci/                           # GitHub Actions 专用适配层
+    - verify_workflow_config.sh   # 校验 workflow 与 config.sh 一致性
     - verify_dockerfile_safety.sh # 7 项 Dockerfile 安全红线静态阻断
-    - image_env.sh              # 计算并导出 CI 镜像环境变量
-    - save_image_artifact.sh    # 导出单平台 tar 制品供 test job 使用
-    - load_image_artifact.sh    # 加载 tar 制品到本地 Docker daemon
-    - push_release_image.sh     # 推送 CalVer vYYYYMMDD + latest 镜像
+    - image_env.sh                # 计算并导出 CI 镜像环境变量
+    - save_image_artifact.sh      # 导出单平台 tar 制品供 test job 使用
+    - load_image_artifact.sh      # 加载 tar 制品到本地 Docker daemon
+    - push_release_image.sh       # 推送 CalVer vYYYYMMDD + latest 镜像
 ```
+
+根目录 `justfile` 提供标准化开发目标：
+
+- `just lint`：串联 `bash -n`、`shellcheck -x`（动态枚举 `scripts/` 与 `tests/smoke/` 全部 `.sh` 及 `runtime-base/apkg-build`）、`hadolint`、YAML 语法校验、可选 `actionlint`、`verify_dockerfile_safety.sh` 与 `verify_workflow_config.sh`。
+- `just test`（别名 `just smoke`）：运行 `tests/smoke/runtimectl_smoke.sh` 与 `tests/smoke/apkg_build_test.sh`。
+- `just bake *args`：调用 `docker buildx bake` 并发构建镜像。
+- `just docs-serve` / `just docs-build`：预览与生产构建自包含 Hugo + OINK 文档站。
 
 ## GitHub Actions 四阶段流水线
 
-所有镜像构建与发布由 `.github/workflows/build.yml` 在 GitHub Actions 上执行，触发条件包括 `master`/`main` 推送、`v*` 标签、PR 变更（限定 `runtime-*/**`、`scripts/**`、`tests/**` 与 workflow 路径）以及每周一 UTC 02:00 定时重建。
+所有镜像构建与发布由 `.github/workflows/build.yml` 在 GitHub Actions 上执行，触发条件包括 `master`/`main` 推送、`v*` 标签、PR 变更（限定 `runtime-*/**`、`scripts/**`、`tests/**`、`docker-bake.hcl`、`.hadolint.yaml` 与 workflow 路径）以及每周一 UTC 02:00 定时重建。
 
 ```mermaid
 flowchart LR
-    A["1. verify-config\n配置一致性 + 安全红线 + CLI 冒烟"] --> B["2. build 矩阵\n单平台 amd64 构建 + 注入 CalVer + 导出 tar"]
+    A["1. verify-config\n配置/安全/Hadolint/ShellCheck + 冒烟与 apkg 单测"] --> B["2. build 矩阵\n单平台 amd64 构建 + container-structure-test + 导出 tar"]
     B --> C["3. test 矩阵\n加载 tar + runtimectl test + Trivy SARIF"]
-    C --> D["4. push-release (仅主分支 push)\n多架构 buildx push / latex 复用 tar 推送"]
+    C --> D["4. push-release (仅主分支 push)\n多架构 buildx push (SBOM/Provenance) / latex 复用 tar 推送"]
 ```
 
 ### 发布路径差异

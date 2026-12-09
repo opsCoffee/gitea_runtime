@@ -5,7 +5,7 @@ description: "kenyon/gitea_runtime 仓库开发与维护标准作业程序（SOP
 
 # gitea-runtime-dev
 
-本技能沉淀 `kenyon/gitea_runtime` 仓库的完整研发、校验与跨仓协作 SOP，确保所有运行时镜像改动符合安全门禁、多架构兼容与版本契约。
+本技能沉淀 `kenyon/gitea_runtime` 仓库（版本 `2.0.0`）的完整研发、校验与跨仓协作 SOP，确保所有运行时镜像改动符合安全门禁、多架构兼容与版本契约。
 
 ## 1. 新增或修改 Runtime 检查清单
 
@@ -21,8 +21,8 @@ description: "kenyon/gitea_runtime 仓库开发与维护标准作业程序（SOP
    - `scripts/lib/config.sh` 中的 `SUPPORTED_RUNTIMES`（当前为 `base maven latex`）；
    - `docker-bake.hcl` 中的 `group "default"` 与对应 `target`；
    - `.github/workflows/build.yml` 中的 `verify-config` Hadolint 列表及 `build`、`test`、`push-release` 三个矩阵；
-   - `scripts/commands/test.sh` 与 `scripts/commands/performance.sh` 中对应 runtime 的分支；
-   - `tests/structure/runtime-<name>.yaml` 与 `tests/smoke/runtimectl_smoke.sh`；
+   - `scripts/commands/test.sh` 中对应 runtime 的功能校验分支；
+   - `tests/structure/runtime-<name>.yaml`（由 CI `build` 阶段的 `container-structure-test` 自动校验）与 `tests/smoke/runtimectl_smoke.sh`；
    - 对应 `runtime-<name>/README.md`（严格 8 段 H2 模板，0 Emoji）、根 `README.md` 与 `docs/content/docs/architecture/runtimes.md`。
 5. **严禁通过 Gitea CI 构建镜像**：所有镜像构建与推送必须走 `.github/workflows/build.yml` 的 GitHub Actions 流水线。
 
@@ -69,25 +69,25 @@ LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
 6. `runtime-latex` 中 `ARG TINYTEX_INSTALLER_SHA256=` 为空；
 7. 全局 `npm install -g` 使用 `npm@latest` 或未指定版本的 `markdownlint-cli2`。
 
-## 4. `runtimectl.sh` 统一命令用法
+## 4. `justfile` 与 `runtimectl.sh` 统一命令用法
 
 ```bash
-# 1. 构建镜像（支持逗号分隔多 runtime 与 dry-run）
+# 1. 本地门禁与冒烟回归（推荐统一入口）
+just lint
+just test
+
+# 2. 构建镜像（支持逗号分隔多 runtime 与 dry-run）
 ./scripts/runtimectl.sh build --only base --platforms linux/amd64 --tag dev
 ./scripts/runtimectl.sh build --only base,maven --dry-run
 
-# 2. 功能与冒烟测试
+# 3. 容器功能与结构契约测试
 ./scripts/runtimectl.sh test --only base --tag dev
 ./scripts/runtimectl.sh test --only maven --image-name git.httpx.online/kenyon/gitea-runtime-maven --tag dev
+container-structure-test test --image git.httpx.online/kenyon/gitea-runtime-base:dev --config tests/structure/runtime-base.yaml
 
-# 3. 安全扫描 / 性能分析 / 优化建议 / 全链路流水线
-./scripts/runtimectl.sh security --only base --dry-run
-./scripts/runtimectl.sh performance --only base --analyze-only --report-dir /tmp/perf
-./scripts/runtimectl.sh optimize --only base --report-file /tmp/opt.md
-./scripts/runtimectl.sh pipeline --only base,maven --quick
-
-# 4. 仓库 SemVer 版本管理（与镜像 CalVer vYYYYMMDD 解耦）
-./scripts/runtimectl.sh version current
+# 4. 声明式并发构建与 OINK 文档站构建
+just bake --print
+just docs-build
 ```
 
 ## 5. 本地静态门禁与回归验证步骤
@@ -95,23 +95,19 @@ LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
 每次提交前按顺序执行：
 
 ```bash
-# 第一层：静态安全、Hadolint 与配置一致门禁
-./scripts/ci/verify_dockerfile_safety.sh
-./scripts/ci/verify_workflow_config.sh
-hadolint --config .hadolint.yaml --failure-threshold error runtime-*/Dockerfile
+# 第一层：静态安全、Hadolint、ShellCheck、YAML 与 actionlint 门禁
+just lint
 
-# 第二层：Shell 语法、ShellCheck 与 CLI / apkg-build 冒烟回归
-bash -n scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/*.sh runtime-base/apkg-build
-shellcheck -x scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/*.sh runtime-base/apkg-build
-bash ./tests/smoke/runtimectl_smoke.sh
-bash ./tests/smoke/apkg_build_test.sh
+# 第二层：CLI 冒烟与 apkg-build 端到端单元测试
+just test
 
-# 第三层：Dockerfile 改动时的真机构建与功能测试
+# 第三层：Dockerfile 改动时的真机构建、结构契约与功能测试
 ./scripts/runtimectl.sh build --only <runtime> --platforms linux/amd64 --tag test-local
+container-structure-test test --image git.httpx.online/kenyon/gitea-runtime-<runtime>:test-local --config tests/structure/runtime-<runtime>.yaml
 ./scripts/runtimectl.sh test --only <runtime> --tag test-local
 
-# 第四层：若改动了 docs/，运行 OINK 生产构建门禁
-GOWORK=off HUGO_MODULE_WORKSPACE=off hugo --cleanDestinationDir --gc --minify --environment production --printPathWarnings -s docs
+# 第四层：若改动了 docs/，运行 OINK 生产构建门禁（验证完毕后清理生成目录）
+just docs-build
 ```
 
 ## 6. 跨仓影响评估清单
