@@ -23,6 +23,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# 版本标识约定：
+# - 镜像提供方（本仓库）在发布阶段统一使用 CalVer (vYYYYMMDD) 作为不可变版本标签与 OCI image.version，
+#   同时推送 :latest 滚动标签；
+# - 下游消费者（各业务仓库 CI）统一引用 :latest；
+# - build/test 阶段仅使用短 SHA 作为流水线内部临时构建制品标签。
 env:
   REGISTRY: git.httpx.online
   REGISTRY_NAMESPACE: kenyon
@@ -90,7 +95,8 @@ jobs:
             export DOCKER_BUILDKIT=1
             export BUILDX_NO_DEFAULT_ATTESTATIONS=1
           fi
-          # 使用单平台构建以便能够加载到本地 Docker daemon
+          # 使用单平台构建并打短 SHA 临时标签，以便加载到本地 Docker daemon 完成测试与安全扫描；
+          # 正式发布阶段的 OCI GITEA_VERSION 与不可变标签统一在 push-release 中设为 CalVer vYYYYMMDD。
           bash ./scripts/runtimectl.sh build --only ${{ matrix.runtime }} --tag ${{ steps.get_sha.outputs.sha }} --platforms linux/amd64
           
       - name: Export built image
@@ -199,7 +205,7 @@ jobs:
         id: vars
         run: |
           echo "sha=$(echo ${GITHUB_SHA::7})" >> $GITHUB_OUTPUT
-          echo "date=$(date +%Y%m%d)" >> $GITHUB_OUTPUT
+          echo "date=$(date -u +%Y%m%d)" >> $GITHUB_OUTPUT
           echo "IMAGE_REPO=${{ env.REGISTRY }}/${{ env.REGISTRY_NAMESPACE }}/gitea-runtime-${{ matrix.runtime }}" >> $GITHUB_ENV
 
       # 下载已构建和测试过的镜像（仅单架构发布的 latex 需要复用 tar 制品）
@@ -209,8 +215,9 @@ jobs:
         with:
           name: ${{ matrix.runtime }}-image
           
-      - name: Push release images with latest and date tags only
+      - name: Push release images with CalVer (vYYYYMMDD) and latest tags
         run: |
+          # 统一使用 UTC CalVer (vYYYYMMDD) 作为不可变版本标签与 OCI GITEA_VERSION，并同步推送 :latest
           DATE_TAG="v${{ steps.vars.outputs.date }}"
           chmod +x ./scripts/ci/push_release_image.sh
           ./scripts/ci/push_release_image.sh "${{ matrix.runtime }}" "$IMAGE_REPO" "${{ needs.build.outputs.image_tag }}" "$DATE_TAG"
