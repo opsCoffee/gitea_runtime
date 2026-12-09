@@ -2,13 +2,11 @@
 # Gitea Runtime: ASUSTOR 应用运行时
 # =================================================================
 
-# 构建参数
+# 构建参数（用于 FROM）
 ARG NODE_VERSION=22.23.0
-ARG GITEA_VERSION=dev
-ARG BUILD_DATE
 FROM node:${NODE_VERSION}-trixie-slim
 
-ARG NODE_VERSION=22.23.0
+# 声明构建参数
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
@@ -64,7 +62,8 @@ RUN set -eux; \
 
 # 安装原生 Bash APKG 2.0 打包工具
 COPY apkg-build /usr/local/bin/apkg-build
-RUN chmod 0755 /usr/local/bin/apkg-build && \
+RUN set -eux; \
+    chmod 0755 /usr/local/bin/apkg-build && \
     apkg-build --help >/dev/null
 
 # 设置工作目录

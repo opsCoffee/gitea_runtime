@@ -2,13 +2,11 @@
 # Gitea Runtime: 基础 Node.js 运行时
 # =================================================================
 
-# 构建参数
+# 构建参数（用于 FROM）
 ARG NODE_VERSION=22.23.0
-ARG GITEA_VERSION=dev
-ARG BUILD_DATE
 FROM node:${NODE_VERSION}-trixie-slim
 
-# 重新声明构建参数（多阶段构建需要）
+# 声明构建参数
 ARG NODE_VERSION=22.23.0
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
@@ -32,8 +30,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LC_ALL=C.UTF-8 \
     TZ=Asia/Shanghai
 
-# 创建非root用户
-RUN groupadd -g 1001 nodejs && \
+# 创建非 root 用户
+RUN set -eux; \
+    groupadd -g 1001 nodejs && \
     useradd -r -m -u 1001 -g nodejs nextjs
 
 # 安装必要工具并设置时区
@@ -66,7 +65,7 @@ WORKDIR /app
 # 更改工作目录所有权
 RUN chown -R nextjs:nodejs /app
 
-# 切换到非root用户
+# 切换到非 root 用户
 USER nextjs
 
 # 添加健康检查

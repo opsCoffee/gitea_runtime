@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 if [[ -n "${GITEA_RUNTIME_COMMON_SH_LOADED:-}" ]]; then
     return 0
@@ -36,7 +36,7 @@ require_value() {
     local option="$1"
     local value="${2-}"
 
-    if [[ -z "$value" || "$value" == -* ]]; then
+    if [[ $# -lt 2 || -z "$value" ]]; then
         error_exit "${option} 需要提供参数值"
     fi
 }
