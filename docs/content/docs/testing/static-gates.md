@@ -1,6 +1,6 @@
 ---
 title: 静态安全与配置一致门禁
-description: verify_dockerfile_safety.sh、verify_workflow_config.sh 与 bash -n / shellcheck 静态检查详解。
+description: verify_dockerfile_safety.sh、verify_workflow_config.sh、hadolint 与 bash -n / shellcheck 静态检查详解。
 weight: 10
 ---
 
@@ -25,12 +25,13 @@ weight: 10
 脚本读取 `scripts/lib/config.sh` 与 `.github/workflows/build.yml`，确保两者不会发生配置漂移：
 
 - 校验 `REGISTRY`、`REGISTRY_NAMESPACE` 与 `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true`；
-- 校验 `build`、`test`、`push-release` 三个矩阵均包含完整的 `markdown, asustor, template, latex, base, maven`；
+- 校验 `build`、`test`、`push-release` 三个矩阵均包含完整的 `base, maven, latex`；
 - 校验 workflow 中强制调用了配置校验、CLI 冒烟测试、统一 `runtimectl.sh build/test`、`push_release_image.sh` 以及 Trivy 阻断参数（`exit-code: '1'`、`ignore-unfixed: true`）。
 
-## 3. Shell 语法与 ShellCheck 校验
+## 3. Shell 语法、ShellCheck 与 Hadolint 校验
 
 ```bash
-bash -n scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/runtimectl_smoke.sh
-shellcheck -x scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/runtimectl_smoke.sh
+bash -n scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/*.sh runtime-base/apkg-build
+shellcheck -x scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/*.sh runtime-base/apkg-build
+hadolint --config .hadolint.yaml --failure-threshold error runtime-*/Dockerfile
 ```

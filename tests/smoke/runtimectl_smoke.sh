@@ -61,9 +61,9 @@ EOF
         chmod +x "$TMP_DIR/mock-bin/docker"
         path_prefix="$TMP_DIR/mock-bin:"
     fi
-    PATH="${path_prefix}${PATH}" "${CLI[@]}" optimize --only markdown --report-file "$TMP_DIR/optimization-real.md" >/dev/null
-    if [[ -e "$REPO_ROOT/runtime-markdown/Dockerfile.optimized" ]]; then
-        echo "回归检查失败: optimize 在工作树生成了 runtime-markdown/Dockerfile.optimized" >&2
+    PATH="${path_prefix}${PATH}" "${CLI[@]}" optimize --only base --report-file "$TMP_DIR/optimization-real.md" >/dev/null
+    if [[ -e "$REPO_ROOT/runtime-base/Dockerfile.optimized" ]]; then
+        echo "回归检查失败: optimize 在工作树生成了 runtime-base/Dockerfile.optimized" >&2
         exit 1
     fi
 }
@@ -72,7 +72,7 @@ check_run_outside_repo_root() {
     echo "[PASS-CHECK] 从 /tmp 执行 build dry-run"
     (
         cd /tmp
-        "${CLI[@]}" build --only markdown --dry-run --platforms linux/amd64 >/dev/null
+        "${CLI[@]}" build --only base --dry-run --platforms linux/amd64 >/dev/null
     )
 }
 
@@ -222,7 +222,7 @@ JSON
 EOF
     chmod +x "$sec_mock_bin/docker" "$sec_mock_bin/trivy"
 
-    PATH="${sec_mock_bin}:${PATH}" "${CLI[@]}" security --only markdown --tools trivy --baseline --compare --report-dir "$sec_report_dir" >/dev/null
+    PATH="${sec_mock_bin}:${PATH}" "${CLI[@]}" security --only base --tools trivy --baseline --compare --report-dir "$sec_report_dir" >/dev/null
 
     local call_count
     call_count=$(wc -l < "$call_log")
@@ -230,7 +230,7 @@ EOF
         echo "回归检查失败: scan_with_trivy 调用了 ${call_count} 次 trivy（预期 1 次）" >&2
         exit 1
     fi
-    if ! grep -Fq 'CVE-2026-0001' "$sec_report_dir/markdown/trivy-gitea-runtime-markdown.txt"; then
+    if ! grep -Fq 'CVE-2026-0001' "$sec_report_dir/base/trivy-gitea-runtime-base.txt"; then
         echo "回归检查失败: jq 未正确从 JSON 渲染 trivy 文本摘要表" >&2
         exit 1
     fi
@@ -242,17 +242,17 @@ EOF
 
 run_ok "顶层帮助" "${CLI[@]}" --help
 run_ok "build 帮助" "${CLI[@]}" build --help
-run_ok "build dry-run" "${CLI[@]}" build --only markdown,maven --dry-run --platforms linux/amd64
-run_ok "test dry-run" "${CLI[@]}" test --only markdown,maven --dry-run
-run_ok "security dry-run" "${CLI[@]}" security --only markdown --dry-run --report-dir "$TMP_DIR/security"
-run_ok "performance dry-run" "${CLI[@]}" performance --only markdown,maven --dry-run --report-dir "$TMP_DIR/performance"
-run_ok "optimize dry-run" "${CLI[@]}" optimize --only markdown --dry-run --report-file "$TMP_DIR/optimization.md"
-run_ok "pipeline dry-run" "${CLI[@]}" pipeline --only markdown --quick --dry-run --report-dir "$TMP_DIR/pipeline"
+run_ok "build dry-run" "${CLI[@]}" build --only base,maven --dry-run --platforms linux/amd64
+run_ok "test dry-run" "${CLI[@]}" test --only base,maven --dry-run
+run_ok "security dry-run" "${CLI[@]}" security --only base --dry-run --report-dir "$TMP_DIR/security"
+run_ok "performance dry-run" "${CLI[@]}" performance --only base,maven --dry-run --report-dir "$TMP_DIR/performance"
+run_ok "optimize dry-run" "${CLI[@]}" optimize --only base --dry-run --report-file "$TMP_DIR/optimization.md"
+run_ok "pipeline dry-run" "${CLI[@]}" pipeline --only base --quick --dry-run --report-dir "$TMP_DIR/pipeline"
 run_ok "version current" "${CLI[@]}" version current
 
 run_fail "未知命令" "${CLI[@]}" unknown
-run_fail "非法平台" "${CLI[@]}" build --only markdown --platforms invalid --dry-run
-run_fail "test 多 runtime + image-name" "${CLI[@]}" test --only markdown,maven --image-name demo/image --dry-run
+run_fail "非法平台" "${CLI[@]}" build --only base --platforms invalid --dry-run
+run_fail "test 多 runtime + image-name" "${CLI[@]}" test --only base,maven --image-name demo/image --dry-run
 
 check_optimize_clean_worktree
 check_run_outside_repo_root

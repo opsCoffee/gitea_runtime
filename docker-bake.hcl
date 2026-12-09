@@ -3,8 +3,8 @@
 #
 # 常用示例：
 #   docker buildx bake --print                           # 预览全部目标解析结果
-#   docker buildx bake                                   # 构建全部 6 个运行时镜像
-#   docker buildx bake markdown base                     # 仅构建指定运行时
+#   docker buildx bake                                   # 构建全部 3 个运行时镜像
+#   docker buildx bake base maven                        # 仅构建指定运行时
 #   IMAGE_TAG=dev PLATFORMS=linux/amd64 docker buildx bake --load base
 #   CALVER_TAG=v20261209 GITEA_VERSION=v20261209 BUILD_DATE=2026-12-09T00:00:00Z \
 #     docker buildx bake --push
@@ -52,12 +52,9 @@ function "image_tags" {
 
 group "default" {
   targets = [
-    "markdown",
-    "asustor",
-    "template",
-    "latex",
     "base",
     "maven",
+    "latex",
   ]
 }
 
@@ -86,48 +83,12 @@ target "_common" {
   # cache-to   = ["type=gha,mode=max"]
 }
 
-target "markdown" {
-  inherits   = ["_common"]
-  context    = "./runtime-markdown"
-  dockerfile = "Dockerfile"
-  tags       = image_tags("markdown")
-  # cache-from = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-markdown:buildcache"]
-  # cache-to   = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-markdown:buildcache,mode=max"]
-}
-
-target "asustor" {
-  inherits   = ["_common"]
-  context    = "./runtime-asustor"
-  dockerfile = "Dockerfile"
-  tags       = image_tags("asustor")
-  # cache-from = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-asustor:buildcache"]
-  # cache-to   = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-asustor:buildcache,mode=max"]
-}
-
-target "template" {
-  inherits   = ["_common"]
-  context    = "./runtime-template"
-  dockerfile = "Dockerfile"
-  tags       = image_tags("template")
-  # cache-from = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-template:buildcache"]
-  # cache-to   = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-template:buildcache,mode=max"]
-}
-
-target "latex" {
-  inherits   = ["_common"]
-  context    = "./runtime-latex"
-  dockerfile = "Dockerfile"
-  tags       = image_tags("latex")
-  # 说明：CI 发布阶段通常通过 PLATFORMS='["linux/amd64"]' 单架构构建 LaTeX 镜像。
-  # cache-from = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-latex:buildcache"]
-  # cache-to   = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-latex:buildcache,mode=max"]
-}
-
 target "base" {
   inherits   = ["_common"]
   context    = "./runtime-base"
   dockerfile = "Dockerfile"
   tags       = image_tags("base")
+  # 兼容说明：已统一合并原 markdown、template、asustor 运行时工具链并全面非 root（appuser:1001）。
   # cache-from = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-base:buildcache"]
   # cache-to   = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-base:buildcache,mode=max"]
 }
@@ -139,4 +100,14 @@ target "maven" {
   tags       = image_tags("maven")
   # cache-from = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-maven:buildcache"]
   # cache-to   = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-maven:buildcache,mode=max"]
+}
+
+target "latex" {
+  inherits   = ["_common"]
+  context    = "./runtime-latex"
+  dockerfile = "Dockerfile"
+  tags       = image_tags("latex")
+  # 说明：CI 发布阶段通常通过 PLATFORMS='["linux/amd64"]' 单架构构建 LaTeX 镜像。
+  # cache-from = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-latex:buildcache"]
+  # cache-to   = ["type=registry,ref=${REGISTRY}/${REGISTRY_NAMESPACE}/gitea-runtime-latex:buildcache,mode=max"]
 }

@@ -1,6 +1,6 @@
 ---
 title: 冒烟回归与镜像功能测试
-description: tests/smoke/runtimectl_smoke.sh 回归断言与 runtimectl.sh test 容器功能验证。
+description: tests/smoke/runtimectl_smoke.sh 回归断言、apkg_build_test.sh 端到端校验与 runtimectl.sh test 容器功能验证。
 weight: 20
 ---
 
@@ -18,11 +18,11 @@ weight: 20
 
 ## 2. 容器功能测试（`runtimectl.sh test`）
 
-当修改任意 `runtime-*/Dockerfile` 或 `runtime-asustor/apkg-build` 后，必须进行针对性真机构建与容器内测试：
+当修改任意 `runtime-*/Dockerfile` 或 `runtime-base/apkg-build` 后，必须进行针对性真机构建与容器内测试（并执行 `bash ./tests/smoke/apkg_build_test.sh`）：
 
 ```bash
 ./scripts/runtimectl.sh build --only <runtime> --platforms linux/amd64 --tag test-local
 ./scripts/runtimectl.sh test --only <runtime> --tag test-local
 ```
 
-CI 中 `test` Job 会先加载 `build` Job 导出的本地 tar 制品，再调用 `runtimectl.sh test --only <runtime> --image-name "$IMAGE_REPO" --tag <sha>`，逐一校验各运行时核心工具可执行性、非 root 写权限（如 Maven `.m2` 仓库）以及 `apkg-build` 等关键功能。
+CI 中 `test` Job 会先加载 `build` Job 导出的本地 tar 制品，再调用 `runtimectl.sh test --only <runtime> --image-name "$IMAGE_REPO" --tag <sha>`，逐一校验各运行时核心工具可执行性（其中 `base` 一次性校验 `node`、`rsync`、`markdownlint-cli2`、`nuclei -validate`、`apkg-build`、`curl`、`jq`、`zip`、`unzip`、`shellcheck`、`python3`）、非 root 写权限（如 Maven `.m2` 仓库）以及 `xelatex` 编译能力。

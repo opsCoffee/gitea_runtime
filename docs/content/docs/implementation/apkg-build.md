@@ -1,10 +1,10 @@
 ---
 title: apkg-build 原生 Bash APKG 2.0 打包实现
-description: runtime-asustor 内置的零 Python、零 root 依赖 APKG 2.0 打包与自检工具实现解析。
+description: runtime-base 内置的零 Python、零 root 依赖 APKG 2.0 打包与自检工具实现解析。
 weight: 30
 ---
 
-`runtime-asustor/apkg-build`（构建时安装至 `/usr/local/bin/apkg-build`）是为了彻底替代历史上依赖 Python 与 root 权限的旧打包方式而设计的原生 Bash 工具，仅依赖 `jq`、`tar`、`zip`、`unzip`。
+`runtime-base/apkg-build`（构建时安装至 `/usr/local/bin/apkg-build`，原位于 `runtime-asustor/apkg-build`）是为了彻底替代历史上依赖 Python 与 root 权限的旧打包方式而设计的原生 Bash 工具，仅依赖 `jq`、`tar`、`zip`、`unzip`。
 
 ## 执行流水线
 

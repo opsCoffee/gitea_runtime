@@ -22,9 +22,9 @@ show_help() {
   help          显示帮助信息
 
 示例:
-  ./scripts/runtimectl.sh build --only markdown,maven --dry-run
-  ./scripts/runtimectl.sh test --only markdown --dry-run
-  ./scripts/runtimectl.sh pipeline --only markdown,maven --quick
+  ./scripts/runtimectl.sh build --only base,maven --dry-run
+  ./scripts/runtimectl.sh test --only base --dry-run
+  ./scripts/runtimectl.sh pipeline --only base,maven --quick
 EOF
 }
 

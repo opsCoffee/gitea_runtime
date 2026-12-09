@@ -66,12 +66,9 @@ jobs:
           config: .hadolint.yaml
           failure-threshold: error
           dockerfile: >-
-            runtime-markdown/Dockerfile
-            runtime-asustor/Dockerfile
-            runtime-template/Dockerfile
-            runtime-latex/Dockerfile
             runtime-base/Dockerfile
             runtime-maven/Dockerfile
+            runtime-latex/Dockerfile
 
       - name: Run CLI smoke tests
         run: |
@@ -83,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runtime: [markdown, asustor, template, latex, base, maven]
+        runtime: [base, maven, latex]
     outputs:
       image_tag: ${{ steps.get_sha.outputs.sha }}
       date_tag: ${{ steps.get_sha.outputs.date_tag }}
@@ -139,7 +136,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runtime: [markdown, asustor, template, latex, base, maven]
+        runtime: [base, maven, latex]
 
     steps:
       - name: Checkout code
@@ -204,7 +201,7 @@ jobs:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && needs.build.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped')
     strategy:
       matrix:
-        runtime: [markdown, asustor, template, latex, base, maven]
+        runtime: [base, maven, latex]
     timeout-minutes: ${{ matrix.runtime == 'latex' && 120 || (matrix.runtime == 'maven' && 90 || 60) }}
 
     steps:
@@ -245,7 +242,7 @@ jobs:
           chmod +x ./scripts/ci/push_release_image.sh
           ./scripts/ci/push_release_image.sh "${{ matrix.runtime }}" "$IMAGE_REPO" "${{ needs.build.outputs.image_tag }}" "${{ steps.vars.outputs.date_tag }}"
 
-      # 多架构发布路径（其余 5 个运行时）：启用 SBOM 与 SLSA provenance 供应链证明
+      # 多架构发布路径（base 与 maven）：启用 SBOM 与 SLSA provenance 供应链证明
       - name: Build and push multi-arch release image with SBOM and provenance
         if: matrix.runtime != 'latex'
         uses: docker/build-push-action@v6
