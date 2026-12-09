@@ -53,7 +53,7 @@ check_pattern_absent() {
     fi
 
     self_test_pattern_detector "$pattern" "$sample_bad_line" "$description"
-    matches=$(grep -RInE --include='Dockerfile' "$pattern" "${target_paths[@]}" || true)
+    matches=$(grep -RInE --exclude-dir=.git --include='Dockerfile' "$pattern" "${target_paths[@]}" || true)
     if [[ -n "$matches" ]]; then
         echo "$matches" >&2
         error_exit "检测到不安全的 Dockerfile 写法: ${description}"
