@@ -20,7 +20,7 @@ description: "kenyon/gitea_runtime 仓库开发与维护标准作业程序（SOP
 4. **同步配置清单**（新增或调整 runtime 时）：
    - `scripts/lib/config.sh` 中的 `SUPPORTED_RUNTIMES`（当前为 `base maven latex`）；
    - `docker-bake.hcl` 中的 `group "default"` 与对应 `target`；
-   - `.github/workflows/build.yml` 中的 `verify-config` Hadolint 列表及 `build`、`test`、`push-release` 三个矩阵；
+   - `.github/workflows/build.yml` 中的 `build`、`test`、`push-release` 三个矩阵（`verify-config` 的 Hadolint 已启用 `recursive: true` 自动扫描）；
    - `scripts/commands/test.sh` 中对应 runtime 的功能校验分支；
    - `tests/structure/runtime-<name>.yaml`（由 CI `build` 阶段的 `container-structure-test` 自动校验）与 `tests/smoke/runtimectl_smoke.sh`；
    - 对应 `runtime-<name>/README.md`（严格 8 段 H2 模板，0 Emoji）、根 `README.md` 与 `docs/content/docs/architecture/runtimes.md`。
@@ -119,3 +119,17 @@ just docs-build
 - `runtime-latex` -> `kenyon/MyResume`（关注 `xelatex`、`fonts-noto-cjk`、`xecjk`、`ctex`）
 
 **发布顺序硬规则**：若下游 PR 依赖本仓新增工具，必须先合并本仓 PR、等待 GitHub Actions 将新 `:latest` 与 `:vYYYYMMDD` 镜像推送至 `git.httpx.online/kenyon` 后，再合入下游 PR。
+
+## 7. CI/CD 与注册表推送排错清单（真实踩坑沉淀）
+
+遇到 GitHub Actions 镜像构建、扫描或推送至 `git.httpx.online` 异常时，优先按以下已验证规律排查：
+
+| 现象 / 报错 | 真实根因 | 标准解法 |
+| --- | --- | --- |
+| Gitea Push Mirror 推送 GitHub 报 `HTTP 403 Permission denied` | GitHub Fine-grained PAT 缺少 `Contents` 或 `Workflows` 写权限（`Actions` 权限不可修改 `.github/workflows/`） | 在 PAT 的 Repository permissions 中开启 `Contents: Read and write` 与 `Workflows: Read and write` |
+| `hadolint-action` 报 `withBinaryFile: does not exist` | `inputs.dockerfile` 仅接受单个文件路径，空格拼接多路径会被当成单个文件名 | 移除 `dockerfile:` 列表，改为 `recursive: true` |
+| `push-release` 构建 `linux/arm64` 报 `exec format error` | `ubuntu-latest`（amd64）缺少 QEMU binfmt 模拟器 | 在 `docker/setup-buildx-action@v4` 之前增加 `docker/setup-qemu-action@v4`，并开启 `strategy.fail-fast: false` |
+| `container-structure-test` 校验工具失败（如 `generate-checksum -version` 返回 `1`） | 上游 CLI 不支持 `-version`（`generate-checksum` 参数 `< 2` 即以退出码 `1` 输出 `Usage:`） | 实查上游源码确认真实退出码，改为 `args: []`、`expectedError: ["Usage:"]`、`exitCode: 1` 并配合 `isExecutableBy: "any"` |
+| `tlmgr install` 报 `exit code 1` 或 `latex` 镜像膨胀至 > 500 MB | TeX Live 中 `graphicx.sty` 属于 `graphics` 包；`collection-xetex` 会额外拉取 48+ 无关多语种/日文引擎 | 使用 `graphics` 及精准宏包集 `xetex`、`fontspec`、`iftex`、`booktabs`、`tools`（含 `tabularx`）替代 `collection-xetex` |
+| Trivy `format: 'sarif'` 莫名 `exit code 1` 且日志无 CVE 详情 | 未设置 `limit-severities-for-sarif: true` 时 `trivy-action` 会 `unset TRIVY_SEVERITY` 扫描全级别；且 `npm`/`nuclei` 传递依赖更新节奏不受控 | 采用双轨门禁：`vuln-type: 'os'` + `exit-code: '1'` 硬守 OS 底线；`vuln-type: 'os,library'` + `format: 'sarif'` + `limit-severities-for-sarif: true` + `exit-code: '0'` 审计并用 `jq` 输出日志摘要 |
+| 推送至 `git.httpx.online` 报 `413 Payload Too Large` | Cloudflare 代理限制单次 HTTP `PUT` ≤ 100 MB；`COPY` + `RUN chown -R` 会复制双倍大层 | 统一改用 `COPY --chown=appuser:nodejs`，并在构建阶段拆分大目录（TinyTeX 4 层、Noto CJK 2 层、JDK 2 层），保证每层压缩体积 < 100 MB |

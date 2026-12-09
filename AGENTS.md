@@ -38,6 +38,11 @@
    - `runtime-latex` 必须通过 `TinyTeX/bin/default` 软链兼容 amd64/arm64，禁止硬编码 `x86_64-linux`，且 `TINYTEX_INSTALLER_SHA256` 必须提供默认校验值；
    - 需要在某 stage 内使用的 `ARG` 必须在该 stage 内重新声明；OCI 标签统一指向真实仓库名 `kenyon/gitea_runtime` 与 `master` 分支文档链接。
 5. **双轨版本解耦契约**：镜像发布使用 UTC CalVer `vYYYYMMDD` 作为不可变标签与 OCI `org.opencontainers.image.version`，并同步推送 `:latest`（下游消费者统一引用 `:latest`）；仓库工具链自身使用 `VERSION`（SemVer，当前 `2.0.0`）与 `CHANGELOG.md` 独立演进。
+6. **GitHub Actions CI 与 Cloudflare 注册表推送红线**（PR #20–#27 实测沉淀）：
+   - **Gitea Push Mirror 权限**：同步至 GitHub 的 Fine-grained PAT 除 `Metadata` 外，必须同时授予 `Contents: Read and write` 与 `Workflows: Read and write`（`Actions` 权限不含修改 `.github/workflows/` 能力）。
+   - **Hadolint 与多架构 QEMU**：`hadolint/hadolint-action@v3.1.0` 的 `dockerfile` 仅支持单文件路径，多运行时必须使用 `recursive: true`；`ubuntu-latest` 上多架构 `push-release` 必须在 `setup-buildx-action` 前注册 `docker/setup-qemu-action@v4`，且矩阵须开启 `fail-fast: false`。
+   - **Trivy 双轨门禁**：`trivy-action` 在 `format: 'sarif'` 下若未设 `limit-severities-for-sarif: true` 会执行 `unset TRIVY_SEVERITY` 导致 `LOW`/`MEDIUM` 误阻断；现采用「OS 层硬阻断（`vuln-type: 'os'`, `exit-code: '1'`）+ 全量 SARIF 审计（`vuln-type: 'os,library'`, `limit-severities-for-sarif: true`, `exit-code: '0'` + `jq` 摘要）」双轨模型。
+   - **单层体积 < 100 MB 红线**：`git.httpx.online` 经 Cloudflare 代理存在单次 `PUT` 100 MB 上限（超限报 `413 Payload Too Large`）；严禁对大目录执行 `COPY` + `RUN chown -R`（会双倍复制大层），须使用 `COPY --chown=appuser:nodejs` 并在构建阶段拆分大子树（`TinyTeX` 4 层、`Noto CJK` 2 层、`Liberica JDK` 2 层）。
 
 ## 5. 下游消费者拓扑与跨仓约定
 

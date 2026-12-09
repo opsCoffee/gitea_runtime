@@ -18,10 +18,16 @@ weight: 20
 | 历史问题 | 根因 | 固化防范机制 |
 | --- | --- | --- |
 | TinyTeX 在 arm64 构建失败 | Dockerfile 硬编码 `TinyTeX/bin/x86_64-linux` | 改用动态 `TinyTeX/bin/default` 软链，并在 `verify_dockerfile_safety.sh` 中永久阻断硬编码路径 |
-| TeX Live 2026 安装 `xetex` 失败 | 上游包集合调整，需安装 `collection-xetex` | 固定安装 `collection-xetex` 并在构建末段显式验证 `xelatex --version` |
+| TeX Live 2026 宏包名与体积膨胀（`graphicx` 报错、`collection-xetex` 达 582 MB） | `graphicx.sty` 属于 `graphics` 包；`collection-xetex` 拉取 48+ 无关多语种与日文引擎 | PR #22/#27 修正为 `graphics` 并替换为精准宏包集 `xetex`、`fontspec`、`iftex`、`booktabs`、`tools`，末段显式验证 `xelatex --version` |
 | Debian 13 安装 `gnupg2` 失败 | Debian 13 废除 `gnupg2` 虚拟包 | 统一改用 `gnupg` |
 | `markdownlint-cli2` 运行报错 | 多阶段仅复制单个 bin 文件丢失 ESM 入口 | 完整复制 `node_modules` 并显式创建 `markdownlint-cli2.mjs` 软链 |
 | `apkg-build` 清理 `.git` 报错与 CRLF 污染 | `find -exec rm -rf` 未加 `-prune`、文本未转 LF | 使用 `-prune -exec rm -rf {} +` 并强制对 `config.json`/`*.sh`/`*.txt`/`app_version` 执行 LF 规范化，并接入 `apkg_build_test.sh` 单测 |
 | 早期 `runtime-asustor` 切非 root 导致打包失败 | 早期打包脚本依赖 root 且 Runner 工作区权限耦合 | 引入用户态零 root 的 `apkg-build`（`tar --numeric-owner --owner=0 --group=0`），并随 6 → 3 收敛统一降权至 `runtime-base` 的 `appuser:1001` |
 | 历史 `performance.sh` 在新版 Docker / macOS 报错 | 曾依赖已废弃 `.VirtualSize` 与 GNU `date +%s%3N` | 先修复并回归验证，后于 `2.0.0` 随冗余本地分析子命令一并归档清理 |
+| Gitea Push Mirror 同步 GitHub 报 `HTTP 403` | GitHub Fine-grained PAT 缺少 `Contents` 与 `Workflows` 写权限（`Actions` 不含修改 workflow 权限） | 为同步 PAT 显式授予 `Contents: Read and write` 与 `Workflows: Read and write` |
+| `hadolint-action@v3.1.0` 多 Dockerfile 报 `does not exist` | `inputs.dockerfile` 仅支持单一路径，空格拼接多路径被视为单个文件名 | PR #21 改为 `recursive: true` 自动扫描全部 `runtime-*/Dockerfile` |
+| `push-release` 构建 `linux/arm64` 报 `exec format error` | `ubuntu-latest`（amd64）未注册 QEMU binfmt 模拟器 | PR #20 在 `setup-buildx-action` 前补充 `docker/setup-qemu-action@v4`，并放开 `schedule`/`v*` tag 推送条件 |
+| `container-structure-test` 校验 `generate-checksum -version` 失败 | `nuclei` 的 `generate-checksum` 不支持 `-version`，参数 `< 2` 即以退出码 `1` 输出 `Usage:` | PR #20 改为校验 `args: []`、`expectedError: ["Usage:"]`、`exitCode: 1` 及 `isExecutableBy: "any"` |
+| Trivy `format: 'sarif'` 误阻断且日志无 CVE 详情 | 未设 `limit-severities-for-sarif: true` 时 action 会 `unset TRIVY_SEVERITY` 扫描全级别；上游 `npm`/`nuclei` 传递依赖不可控 | PR #23–#25 升级底座与工具链，拆分为「OS 硬阻断（`exit-code: '1'`）+ 全量 SARIF 审计（`limit-severities-for-sarif: true`、`exit-code: '0'` + `jq` 日志摘要）」双轨门禁 |
+| 推送至 `git.httpx.online` 报 `413 Payload Too Large` | Cloudflare 代理限制单次 `PUT` ≤ 100 MB；`COPY` + `RUN chown -R` 复制双倍大层且单层超限 | PR #26–#27 改用 `COPY --chown=appuser:nodejs`，拆分 TinyTeX（4 层）、Noto CJK（2 层）与 Liberica JDK（2 层），并为 `push-release` 开启 `fail-fast: false` |
 {.wide}

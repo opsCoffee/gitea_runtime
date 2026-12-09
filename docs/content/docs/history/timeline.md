@@ -37,3 +37,9 @@ weight: 10
   - **PR #16**：加固 `apkg-build` 可重现打包并新增端到端单测 `tests/smoke/apkg_build_test.sh` 与 `container-structure-test` 契约文件。
   - **PR #17（运行时 6 → 3 收敛）**：将 `runtime-markdown`、`runtime-template`、`runtime-asustor` 统一并入三阶段构建的非 root `runtime-base`（`appuser:1001`），迁移 `apkg-build` 至 `runtime-base/apkg-build`，全仓收敛为 `base` / `maven` / `latex` 三大运行时。
   - **`2.0.0` 门禁与工具链收口**：CI 补齐 `shellcheck -x`、`apkg_build_test.sh` 与 `container-structure-test` 自动校验；对齐 `justfile` 目标；精简 `runtimectl.sh` 为 `build` / `test` 核心模型（归档清理冗余本地分析子命令与 `lib/report.sh`）；同步 `VERSION`（`2.0.0`）、`CHANGELOG.md` 与 OINK 文档站。
+- **2026-12-09**（PR #18 ~ PR #27：脚本减负、CI 实战排障与注册表推送调优）：
+  - **PR #18 & PR #19**：删除 6 个冗余子命令/报告脚本与根目录无效 `.dockerignore`（净减约 1,940 行），补齐 CI 门禁（`shellcheck`、`apkg_build_test.sh`、`container-structure-test`）并将 `VERSION` 升至 `2.0.0`。
+  - **PR #20 & PR #21**：补充 `docker/setup-qemu-action@v4`、修正 `generate-checksum` 结构测试断言、放开 `schedule`/`v*` 发布触发，并将 `hadolint-action` 切至 `recursive: true`。
+  - **PR #22**：修正 `runtime-latex/Dockerfile` 中 TeX Live 包名 `graphicx` -> `graphics`。
+  - **PR #23 ~ PR #25**：升级 `node:22.23.5-trixie-slim`、`npm@12.2.3`、`nuclei@v3.11.1`、`markdownlint-cli2@0.24.2`；启用 `limit-severities-for-sarif: true` 并落地 Trivy「OS 硬阻断 + 全量 Library SARIF 审计与 `jq` 摘要」双轨门禁。
+  - **PR #26 & PR #27**：针对 Cloudflare 100 MB 单层上传限制（`413 Payload Too Large`），用 `COPY --chown` 与分层拆分重构 `runtime-latex`（精简 `collection-xetex` 为 `xetex`+`fontspec`+`booktabs`+`tools`，TinyTeX 4 层 + Noto CJK 2 层）与 `runtime-maven`（JDK 2 层），并为 `push-release` 开启 `fail-fast: false`。

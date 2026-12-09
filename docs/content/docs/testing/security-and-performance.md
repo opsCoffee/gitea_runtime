@@ -4,18 +4,17 @@ description: Trivy SARIF 漏洞阻断门禁、container-structure-test 契约校
 weight: 30
 ---
 
-## 1. Trivy 安全扫描门禁
+## 1. Trivy 双轨安全扫描门禁
 
-在 GitHub Actions 的 `test` 阶段，每个已通过功能测试的运行时镜像都会经过 `aquasecurity/trivy-action@v0.35.0` 扫描：
+在 GitHub Actions 的 `test` 阶段，每个已通过功能测试的运行时镜像均通过 `aquasecurity/trivy-action@v0.35.0` 执行双轨扫描（PR #24–#25）：
 
-- **阻断级别**：`severity: 'CRITICAL,HIGH'` + `exit-code: '1'`；
-- **降噪策略**：`ignore-unfixed: true`（仅阻断已有上游补丁可修复的高危/严重漏洞）；
-- **报告归档**：导出 SARIF 文件并经 `github/codeql-action/upload-sarif@v4` 上传至 Code Scanning。
+1. **门禁 1 — Debian OS 层硬阻断**：`vuln-type: 'os'`、`format: 'table'`、`severity: 'CRITICAL,HIGH'`、`ignore-unfixed: true`、`exit-code: '1'`，严格守住我们通过 `apt-get upgrade -y` 可控的操作系统层安全底线；
+2. **门禁 2 — 全量 OS + Library SARIF 审计**：`vuln-type: 'os,library'`、`format: 'sarif'`、`severity: 'CRITICAL,HIGH'`、**`limit-severities-for-sarif: true`**（防止 action 在 SARIF 模式下 `unset TRIVY_SEVERITY` 扫描全级别）、`ignore-unfixed: true`、`exit-code: '0'`；通过 `Summarize Trivy SARIF findings`（`jq`）在日志输出摘要，并经 `github/codeql-action/upload-sarif@v4` 上报 GitHub Code Scanning，避免因上游 `npm`/`nuclei` 传递依赖未发版卡死镜像发布。
 
-本地如需复现相同漏洞基线，可直接调用 Trivy CLI 扫描本地标签镜像：
+本地如需复现 OS 层阻断基线，可直接调用 Trivy CLI：
 
 ```bash
-trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 \
+trivy image --pkg-types os --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 \
   git.httpx.online/kenyon/gitea-runtime-base:test-local
 ```
 
