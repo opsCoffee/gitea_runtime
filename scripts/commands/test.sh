@@ -158,6 +158,7 @@ EOF
             cat > "$TEMP_DIR/verify.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+curl --version >/dev/null
 jq --version
 zip --version >/dev/null
 unzip -v >/dev/null

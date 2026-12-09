@@ -38,6 +38,7 @@ RUN set -eux; \
     apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
         bash \
+        curl \
         jq \
         zip \
         unzip \
@@ -52,6 +53,7 @@ RUN set -eux; \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* && \
     bash --version && \
+    curl --version && \
     jq --version && \
     zip --version && \
     unzip -v && \
@@ -70,7 +72,7 @@ WORKDIR /app
 
 # 添加健康检查
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD jq --version >/dev/null && zip --version >/dev/null && apkg-build --help >/dev/null || exit 1
+  CMD curl --version >/dev/null && jq --version >/dev/null && zip --version >/dev/null && apkg-build --help >/dev/null || exit 1
 
 # 设置默认命令
 CMD ["sh"]
