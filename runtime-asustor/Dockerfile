@@ -70,7 +70,7 @@ WORKDIR /app
 
 # 添加健康检查
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD jq --version && zip --version && apkg-build --help || exit 1
+  CMD jq --version >/dev/null && zip --version >/dev/null && apkg-build --help >/dev/null || exit 1
 
 # 设置默认命令
 CMD ["sh"]
