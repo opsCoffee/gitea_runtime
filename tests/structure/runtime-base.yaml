@@ -40,8 +40,9 @@ commandTests:
     exitCode: 0
   - name: "generate-checksum available"
     command: "generate-checksum"
-    args: ["-version"]
-    exitCode: 0
+    args: []
+    expectedError: ["Usage:"]
+    exitCode: 1
   - name: "apkg-build available"
     command: "apkg-build"
     args: ["--help"]
@@ -92,6 +93,7 @@ fileExistenceTests:
   - name: "generate-checksum binary"
     path: "/usr/local/bin/generate-checksum"
     shouldExist: true
+    isExecutableBy: "any"
   - name: "apkg-build binary"
     path: "/usr/local/bin/apkg-build"
     shouldExist: true
