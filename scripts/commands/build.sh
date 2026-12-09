@@ -112,7 +112,7 @@ build_runtime_command() {
     local build_date
 
     full_image_repo="$(runtime_image_repo "$REGISTRY" "$runtime_name")"
-    version="$(git -C "$REPO_ROOT" describe --tags --always 2>/dev/null || echo "dev")"
+    version="${GITEA_VERSION:-$(git -C "$REPO_ROOT" describe --tags --always 2>/dev/null || echo "dev")}"
     build_date="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 
     BUILD_COMMAND=(
