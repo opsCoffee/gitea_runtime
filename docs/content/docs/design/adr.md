@@ -15,7 +15,7 @@ weight: 10
 
 - **状态**：已采纳（2026-11-07 提交 `b4e907c`）
 - **背景**：早期 `runtime-markdown`、`runtime-asustor`、`runtime-template`、`runtime-base` 均基于 Alpine。但在实际运行中，`musl` C 库导致部分预编译二进制、DNS 解析及工具链出现兼容性隐患，且安全更新与 Debian 生态不一致。
-- **决策**：全面淘汰 Alpine，Node.js 系运行时统一迁移至 `node:22.23.0-trixie-slim`（`runtime-latex` 构建阶段基于 `debian:13-slim`），Java 系使用 `bellsoft/liberica-openjdk-debian:17`，并在 `verify_dockerfile_safety.sh` 中对 `FROM ... alpine` 实施硬阻断。
+- **决策**：全面淘汰 Alpine，Node.js 系运行时统一迁移至 `node:22.23.5-trixie-slim`（`runtime-latex` 构建阶段基于 `debian:13-slim`），Java 系使用 `bellsoft/liberica-openjdk-debian:17`，并在 `verify_dockerfile_safety.sh` 中对 `FROM ... alpine` 实施硬阻断。
 - **后果**：单镜像体积略高于 Alpine，但换取了 glibc 稳定性、一致的 `apt-get upgrade -y` 安全补丁链路与零 musl 兼容性排障成本。
 
 ## ADR-003：内置零 Python 原生 Bash `apkg-build`（原 `runtime-asustor` 的 `root` 特例已由 ADR-006 替代）
@@ -49,7 +49,7 @@ weight: 10
 ## ADR-006：运行时 6 → 3 收敛与 `asustor` 去 root 降权
 
 - **状态**：已采纳（2026-12-09）
-- **背景**：原 6 个运行时中，`base`、`markdown`、`template`、`asustor` 均基于同一 `node:22.23.0-trixie-slim` 底座，存在大量重复 Debian 镜像层与每周 CI 矩阵构建开销；其中 `markdown` 在全实例 0 消费者，`base` 沿用历史遗留的 `nextjs` 用户名，`asustor` 作为唯一 `root` 特例扩大了容器权限面。
+- **背景**：原 6 个运行时中，`base`、`markdown`、`template`、`asustor` 均基于同一 `node:22.23.5-trixie-slim` 底座，存在大量重复 Debian 镜像层与每周 CI 矩阵构建开销；其中 `markdown` 在全实例 0 消费者，`base` 沿用历史遗留的 `nextjs` 用户名，`asustor` 作为唯一 `root` 特例扩大了容器权限面。
 - **决策**：
   1. 将 `runtime-markdown`、`runtime-template`、`runtime-asustor` 统一并入三阶段构建的 `runtime-base`（`go-builder` 编译 `nuclei`/`generate-checksum`，`node-builder` 安装 `markdownlint-cli2`，`runtime` 阶段汇聚基础工具与 `/usr/local/bin/apkg-build`）；
   2. 删除 `runtime-markdown/`、`runtime-template/`、`runtime-asustor/` 及对应 Bake/CI/结构测试定义，全仓 SSOT 收敛为 `SUPPORTED_RUNTIMES=(base maven latex)`；

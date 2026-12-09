@@ -8,9 +8,9 @@ weight: 10
 
 | Runtime | 基础镜像 | 构建方式 | 默认用户 | 工作目录 | 核心工具链 |
 | --- | --- | --- | --- | --- | --- |
-| `base` | `node:22.23.0-trixie-slim` | 三阶段（`golang:1.26-trixie` + `node:22.23.0-trixie-slim`） | `appuser` (1001) | `/app` | `node`, `npm`, `markdownlint-cli2@0.24.0`, `nuclei@v3.9.0`, `generate-checksum`, `apkg-build`, `git`, `openssh-client`, `rsync`, `curl`, `jq`, `zip`, `unzip`, `shellcheck`, `python3` |
+| `base` | `node:22.23.5-trixie-slim` | 三阶段（`golang:1.26-trixie` + `node:22.23.5-trixie-slim`） | `appuser` (1001) | `/app` | `node`, `npm`, `markdownlint-cli2@0.24.0`, `nuclei@v3.9.0`, `generate-checksum`, `apkg-build`, `git`, `openssh-client`, `rsync`, `curl`, `jq`, `zip`, `unzip`, `shellcheck`, `python3` |
 | `maven` | `bellsoft/liberica-openjdk-debian:17` | 单阶段 | `appuser` (1001) | `/workspace` | Liberica JDK 17, `mvn 3.9.16`, `node 22.x`, `npm 11.4.2`, `unzip` |
-| `latex` | `node:22.23.0-trixie-slim` | 多阶段（`debian:13-slim`） | `appuser` (1001) | `/app` | `TinyTeX 2026.04`, `xelatex`, `tlmgr`, `fonts-noto-cjk`, `xecjk`, `ctex` |
+| `latex` | `node:22.23.5-trixie-slim` | 多阶段（`debian:13-slim`） | `appuser` (1001) | `/app` | `TinyTeX 2026.04`, `xelatex`, `tlmgr`, `fonts-noto-cjk`, `xecjk`, `ctex` |
 {.wide}
 
 ## 下游消费者映射

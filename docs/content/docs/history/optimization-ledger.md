@@ -9,7 +9,7 @@ weight: 20
 ## 已落地的系统性优化
 
 1. **命名与结构收敛**：所有运行时目录统一为 `runtime-<name>`，镜像名统一为 `gitea-runtime-<name>`；历史多入口脚本全面收口至 `scripts/runtimectl.sh`；2026-12-09 进一步将原 6 个运行时收敛为 `base` / `maven` / `latex` 三个全量非 root 运行时，并在 `2.0.0` 中将 `runtimectl.sh` 精简为 `build` / `test` 核心模型（已归档清理冗余的 `security`/`performance`/`optimize`/`pipeline`/`version` 子命令与 `lib/report.sh`，由 `justfile` 与 CI 门禁承接）。
-2. **基础镜像与安全加固**：全量迁移至 Debian Trixie Slim（`node:22.23.0-trixie-slim` / `debian:13-slim`）与 Liberica OpenJDK Debian 17；所有 Dockerfile 统一通过 `verify_dockerfile_safety.sh`、Hadolint、`container-structure-test` 与 Trivy 高危/严重漏洞门禁。
+2. **基础镜像与安全加固**：全量迁移至 Debian Trixie Slim（`node:22.23.5-trixie-slim` / `debian:13-slim`）与 Liberica OpenJDK Debian 17；所有 Dockerfile 统一通过 `verify_dockerfile_safety.sh`、Hadolint、`container-structure-test` 与 Trivy 高危/严重漏洞门禁。
 3. **多阶段体积控制**：`base`（合并原 `markdown`/`template`/`asustor`）与 `latex` 通过多阶段构建剥离 npm 缓存、Go 编译器与 TeX 文档源码；所有 Debian 阶段在单一 `RUN` 内完成 `apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*`。
 4. **文档与技能体系单一真相源**：移除分散且易漂移的根目录 `ARCHITECTURE.md`、`OPTIMIZATION.md` 与 `docs/DOCKERFILE_STYLE.md`，统一沉淀至 `docs/` Hugo + OINK 六维文档站与 `.agents/skills/gitea-runtime-dev/SKILL.md`。
 

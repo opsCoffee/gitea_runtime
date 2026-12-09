@@ -4,7 +4,7 @@
 # =================================================================
 
 # 全局构建参数（供各阶段 FROM 与依赖版本引用）
-ARG NODE_VERSION=22.23.0
+ARG NODE_VERSION=22.23.5
 ARG MARKDOWNLINT_CLI2_VERSION=0.24.0
 ARG NUCLEI_VERSION=v3.9.0
 
@@ -45,7 +45,7 @@ RUN set -eux; \
 # =================================================================
 FROM node:${NODE_VERSION}-trixie-slim
 
-ARG NODE_VERSION=22.23.0
+ARG NODE_VERSION=22.23.5
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
