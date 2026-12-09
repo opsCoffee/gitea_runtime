@@ -49,3 +49,11 @@ flowchart LR
 
 - **多架构运行时（`base`、`maven`）**：`push-release` 阶段通过 `docker/build-push-action@v6` 执行 `linux/amd64,linux/arm64` 多架构构建并启用 SBOM 与 SLSA provenance，同时写入 `GITEA_VERSION=vYYYYMMDD` 与 `BUILD_DATE`，推送 `:vYYYYMMDD` 与 `:latest`。
 - **`latex` 运行时**：因 TinyTeX 编译与镜像体积较大，CI 发布阶段直接下载并复用 `build` 阶段已验证的 `linux/amd64` 制品 tar，经 `scripts/ci/push_release_image.sh` 核对 OCI `org.opencontainers.image.version` 与 `vYYYYMMDD` 一致后推送 `:vYYYYMMDD` 与 `:latest`。
+
+## 并发控制与制品存储回收策略
+
+为避免调试阶段频繁提交造成 GitHub Actions runner 排队消耗与并发推送竞争，并尽量压缩临时镜像 tar 制品对 GitHub 存储配额的占用，流水线采用以下策略：
+
+- **同分支抢占取消（防资源竞争）**：workflow 顶层设置 `concurrency.group: ${{ github.workflow }}-${{ github.ref }}` 与 `cancel-in-progress: true`，同一分支（含 `master`）有新提交时立即取消前序在途运行，避免连续合入反复空转消耗配额，同时天然消除并发推送 `:latest` 的竞态。
+- **路径过滤（零无效触发）**：`push` 与 `pull_request` 严格限定仅在 `.github/workflows/build.yml`、`.hadolint.yaml`、`docker-bake.hcl`、`scripts/**`、`tests/**`、`runtime-*/**` 变更时触发，纯文档与规范更新不会启动镜像构建；保留 `workflow_dispatch` 支持按需手动触发。
+- **最短保留期 + 即时清理双保险**：`build` 阶段上传的 `*-image` 临时 tar 制品设置 GitHub Actions 允许的最短过期时间 `retention-days: 1` 作为兜底；同时在流水线末段运行 `cleanup-artifacts` job（`if: always()`，仅在该 job 授予 `actions: write` 最小权限），无论构建/测试/发布成功或失败，均通过 GitHub API 立即删除本次运行产出的临时 `*-image` 制品。

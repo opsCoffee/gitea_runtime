@@ -22,10 +22,12 @@ on:
       - 'runtime-*/**'
   schedule:
     - cron: '0 2 * * 1'
+  workflow_dispatch:
 
+# 同分支/同 ref 新提交到来时立即取消在途旧流水线，避免调试期频繁提交导致的资源竞争与排队浪费
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: true
 
 # 版本标识约定：
 # - 镜像提供方（本仓库）在发布阶段统一使用 CalVer (vYYYYMMDD) 作为不可变版本标签与 OCI image.version，
@@ -139,6 +141,7 @@ jobs:
           chmod +x ./scripts/ci/save_image_artifact.sh
           ./scripts/ci/save_image_artifact.sh "$IMAGE_REF" "$IMAGE_TAR"
 
+      # 使用 GitHub Actions 允许的最短保留期（1 天）作为兜底，并在流水线末段由 cleanup-artifacts 即时删除
       - name: Upload image artifact
         uses: actions/upload-artifact@v7
         with:
@@ -307,3 +310,25 @@ jobs:
           build-args: |
             GITEA_VERSION=${{ steps.vars.outputs.date_tag }}
             BUILD_DATE=${{ steps.vars.outputs.build_date }}
+
+  # 流水线结束后（无论成功或失败）立即删除本次运行产出的临时镜像 tar 制品，最大限度释放 GitHub Actions 存储配额
+  cleanup-artifacts:
+    needs: [build, test, push-release]
+    runs-on: ubuntu-latest
+    if: always()
+    permissions:
+      actions: write
+    steps:
+      - name: Delete temporary image artifacts from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact_ids="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[] | select(.expired == false and (.name | endswith("-image"))) | .id')"
+          if [ -z "$artifact_ids" ]; then
+            echo "No temporary image artifacts to delete."
+            exit 0
+          fi
+          for id in $artifact_ids; do
+            echo "Deleting temporary artifact ID: ${id}"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" || true
+          done
