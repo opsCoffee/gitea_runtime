@@ -124,22 +124,6 @@ EOF
 
 这是一段用于测试 markdownlint-cli2 的最小 Markdown 文档。
 EOF
-            mkdir -p "$TEMP_DIR/templates"
-            cat > "$TEMP_DIR/templates/sample.yaml" <<'EOF'
-id: sample-template
-info:
-  name: Sample Template
-  author: test
-  severity: info
-http:
-  - method: GET
-    path:
-      - "{{BaseURL}}/"
-    matchers:
-      - type: status
-        status:
-          - 200
-EOF
             cat > "$TEMP_DIR/script.py" <<'EOF'
 print("base-python-ok")
 EOF
@@ -149,7 +133,6 @@ set -euo pipefail
 node index.js
 rsync --version >/dev/null
 markdownlint-cli2 sample.md
-nuclei -validate -t templates
 apkg-build --help >/dev/null
 curl --version >/dev/null
 jq --version

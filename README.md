@@ -20,7 +20,7 @@
 
 | runtime | 定位 | 基础镜像 | 关键工具 | 文档 |
 | --- | --- | --- | --- | --- |
-| `base` | 统一通用基础运行时（合并原 `markdown`/`template`/`asustor`） | `node:22.23.5-trixie-slim` | `node`, `npm`, `markdownlint-cli2`, `nuclei`, `generate-checksum`, `apkg-build`, `rsync`, `openssh-client`, `curl`, `jq`, `zip`, `unzip`, `shellcheck`, `python3` | [runtime-base/README.md](runtime-base/README.md) |
+| `base` | 统一通用基础运行时（合并原 `markdown`/`asustor`，`nuclei` 改由下游 CI 按需下载） | `node:22.23.5-trixie-slim` | `node`, `npm`, `markdownlint-cli2`, `apkg-build`, `rsync`, `openssh-client`, `curl`, `jq`, `zip`, `unzip`, `shellcheck`, `python3` | [runtime-base/README.md](runtime-base/README.md) |
 | `maven` | Java / Maven 与前端混合构建环境 | `bellsoft/liberica-openjdk-debian:17` | `java`, `mvn`, `node`, `npm`, `unzip` | [runtime-maven/README.md](runtime-maven/README.md) |
 | `latex` | XeLaTeX 中文文档编译 | `node:22.23.5-trixie-slim` | `TinyTeX`, `xelatex`, `tlmgr`, `fonts-noto-cjk` | [runtime-latex/README.md](runtime-latex/README.md) |
 

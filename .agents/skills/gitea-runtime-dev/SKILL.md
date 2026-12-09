@@ -114,7 +114,7 @@ just docs-build
 
 修改任一运行时工具链、默认用户、工作目录或基础镜像版本前，必须核对对应下游消费者：
 
-- `runtime-base` -> `kenyon/MyDict`、`kenyon/Posts`、`kenyon/MyTemplates`、`AsustorAppCentral/adm-apps`（统一非 root `appuser:1001`；关注 `node`、`npm`、`markdownlint-cli2` 及其 `.mjs` 软链、`nuclei`、`generate-checksum`、`apkg-build`、`awk`、`git`、`openssh-client`、`rsync`、`curl`、`jq`、`zip`、`unzip`、`shellcheck`、`python3`）
+- `runtime-base` -> `kenyon/MyDict`、`kenyon/Posts`、`kenyon/MyTemplates`、`AsustorAppCentral/adm-apps`（统一非 root `appuser:1001`；关注 `node`、`npm`、`markdownlint-cli2` 及其 `.mjs` 软链、`apkg-build`、`awk`、`git`、`openssh-client`、`rsync`、`curl`、`jq`、`zip`、`unzip`、`shellcheck`、`python3`；`nuclei` 与 `tplctl` 改由下游 CI 按需下载）
 - `runtime-maven` -> `0xMonkey` 组织 6 仓（`.profile-private`、`BurpFastJsonScan`、`BurpShiroPassiveScan`、`DetSql`、`kmain`、`onescan`；关注 JDK 17、`mvn`、`unzip`、`/home/appuser/.m2` 写权限）
 - `runtime-latex` -> `kenyon/MyResume`（关注 `xelatex`、`fonts-noto-cjk`、`xecjk`、`ctex`）
 
