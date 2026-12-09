@@ -1,0 +1,53 @@
+schemaVersion: "2.0.0"
+
+commandTests:
+  - name: "node version"
+    command: "node"
+    args: ["--version"]
+    expectedOutput: ["^v22\\."]
+    exitCode: 0
+  - name: "npm available"
+    command: "npm"
+    args: ["--version"]
+    exitCode: 0
+  - name: "rsync available"
+    command: "rsync"
+    args: ["--version"]
+    expectedOutput: ["rsync"]
+    exitCode: 0
+  - name: "git available"
+    command: "git"
+    args: ["--version"]
+    expectedOutput: ["git version"]
+    exitCode: 0
+  - name: "ssh available"
+    command: "ssh"
+    args: ["-V"]
+    exitCode: 0
+  - name: "curl available"
+    command: "curl"
+    args: ["--version"]
+    expectedOutput: ["curl "]
+    exitCode: 0
+
+fileExistenceTests:
+  - name: "rsync binary"
+    path: "/usr/bin/rsync"
+    shouldExist: true
+  - name: "git binary"
+    path: "/usr/bin/git"
+    shouldExist: true
+  - name: "workdir /app"
+    path: "/app"
+    shouldExist: true
+
+metadataTest:
+  envVars:
+    - key: "TZ"
+      value: "Asia/Shanghai"
+    - key: "LC_ALL"
+      value: "C.UTF-8"
+    - key: "LANG"
+      value: "en_US.UTF-8"
+  workdir: "/app"
+  user: "nextjs"

@@ -1,0 +1,57 @@
+schemaVersion: "2.0.0"
+
+commandTests:
+  - name: "java 17 available"
+    command: "java"
+    args: ["-version"]
+    expectedError: ["17\\."]
+    exitCode: 0
+  - name: "maven available"
+    command: "mvn"
+    args: ["--version"]
+    expectedOutput: ["Apache Maven 3\\.9\\."]
+    exitCode: 0
+  - name: "node version"
+    command: "node"
+    args: ["--version"]
+    expectedOutput: ["^v22\\."]
+    exitCode: 0
+  - name: "npm available"
+    command: "npm"
+    args: ["--version"]
+    exitCode: 0
+  - name: "unzip available"
+    command: "unzip"
+    args: ["-v"]
+    expectedOutput: ["UnZip"]
+    exitCode: 0
+  - name: "git available"
+    command: "git"
+    args: ["--version"]
+    expectedOutput: ["git version"]
+    exitCode: 0
+
+fileExistenceTests:
+  - name: "mvn symlink"
+    path: "/usr/bin/mvn"
+    shouldExist: true
+  - name: "mvn binary"
+    path: "/usr/share/maven/bin/mvn"
+    shouldExist: true
+  - name: "maven local repo directory"
+    path: "/home/appuser/.m2/repository"
+    shouldExist: true
+  - name: "workdir /workspace"
+    path: "/workspace"
+    shouldExist: true
+
+metadataTest:
+  envVars:
+    - key: "TZ"
+      value: "Asia/Shanghai"
+    - key: "LC_ALL"
+      value: "C.UTF-8"
+    - key: "LANG"
+      value: "en_US.UTF-8"
+  workdir: "/workspace"
+  user: "appuser"

@@ -44,7 +44,42 @@ normalize_lf() {
     local file="$1"
     local tmp_file="${file}.lf.tmp"
     tr -d '\r' < "$file" > "$tmp_file"
-    mv "$tmp_file" "$file"
+    cat "$tmp_file" > "$file"
+    rm -f "$tmp_file"
+}
+
+create_tar_gz() {
+    local src_dir="$1"
+    local dest_file="$2"
+
+    if tar --version 2>/dev/null | grep -qi 'gnu tar'; then
+        tar --sort=name \
+            --mtime='UTC 1970-01-01' \
+            --numeric-owner \
+            --owner=0 \
+            --group=0 \
+            -C "$src_dir" \
+            -cf - . | gzip -n > "$dest_file"
+    else
+        tar -C "$src_dir" -cf - . | gzip -n > "$dest_file"
+    fi
+}
+
+warn_unknown_top_level_dirs() {
+    local src_dir="$1"
+    local entry
+    local name
+
+    while IFS= read -r -d '' entry; do
+        name="$(basename "$entry")"
+        case "$name" in
+            CONTROL|usr|app_version|LICENSE|README.md|.git|.gitea|.github|.gitignore|scripts|docs|tests|AGENTS.md)
+                ;;
+            *)
+                echo "警告: 检测到未知顶层应用目录 '${name}/'，当前不会纳入 data.tar.gz（请确认是否应移入 usr/）" >&2
+                ;;
+        esac
+    done < <(find "$src_dir" -mindepth 1 -maxdepth 1 -type d -print0)
 }
 
 parse_args() {
@@ -126,6 +161,8 @@ stage_files() {
     local script_file
     local txt_file
 
+    warn_unknown_top_level_dirs "$src_dir"
+
     cp -R "$src_dir/CONTROL/." "$stage_control/"
     find "$stage_control" \( -name '.git' -o -name '.gitea' -o -name '.DS_Store' \) -prune -exec rm -rf {} +
 
@@ -192,6 +229,7 @@ main() {
 
     require_cmd jq
     require_cmd tar
+    require_cmd gzip
     require_cmd zip
     require_cmd unzip
 
@@ -219,13 +257,17 @@ main() {
     stage_files "$abs_source" "$stage_control" "$stage_data"
 
     printf '2.0\n' > "$stage_pkg/apkg-version"
-    tar --numeric-owner --owner=0 --group=0 -C "$stage_control" -czf "$stage_pkg/control.tar.gz" .
-    tar --numeric-owner --owner=0 --group=0 -C "$stage_data" -czf "$stage_pkg/data.tar.gz" .
+    create_tar_gz "$stage_control" "$stage_pkg/control.tar.gz"
+    create_tar_gz "$stage_data" "$stage_pkg/data.tar.gz"
+    TZ=UTC touch -t 197001010000 \
+        "$stage_pkg/apkg-version" \
+        "$stage_pkg/control.tar.gz" \
+        "$stage_pkg/data.tar.gz"
 
     rm -f "$output_apk"
     (
         cd "$stage_pkg"
-        zip -q -X "$output_apk" apkg-version control.tar.gz data.tar.gz
+        TZ=UTC zip -q -X "$output_apk" apkg-version control.tar.gz data.tar.gz
     )
 
     verify_apk "$output_apk"
