@@ -14,17 +14,11 @@ show_help() {
 命令:
   build         构建运行时镜像
   test          运行运行时 smoke / 功能测试
-  security      执行镜像安全扫描
-  performance   执行镜像性能分析
-  optimize      生成 Dockerfile / 镜像优化建议
-  pipeline      执行完整流水线
-  version       执行版本管理
   help          显示帮助信息
 
 示例:
   ./scripts/runtimectl.sh build --only base,maven --dry-run
   ./scripts/runtimectl.sh test --only base --dry-run
-  ./scripts/runtimectl.sh pipeline --only base,maven --quick
 EOF
 }
 
@@ -37,7 +31,7 @@ main() {
             show_help
             return 0
             ;;
-        build|test|security|performance|optimize|pipeline|version)
+        build|test)
             shift
             ;;
         *)
