@@ -73,14 +73,18 @@ RUN set -eux; \
     tlmgr update --self && \
     echo "tlmgr configuration completed."
 
-# 步骤3：单次批量安装全部必需 LaTeX 与中文支持宏包（减少网络握手与包库重载，任一失败即阻断构建）
-# 说明：TeX Live 2026 中 xetex 已移入 collection-xetex；amsfonts 已涵盖 amssymb 常用符号
+# 步骤3：单次批量安装精简必需的 XeLaTeX 与中文支持宏包（避免 collection-xetex 引入无关多语种与日文引擎膨胀）
+# 说明：显式安装 xetex + fontspec + iftex + booktabs + tools（含 tabularx），amsfonts 已涵盖 amssymb 常用符号
 RUN set -eux; \
     export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Installing essential and Chinese LaTeX packages in a single batch..." && \
     tlmgr install \
         latex-bin \
-        collection-xetex \
+        xetex \
+        fontspec \
+        iftex \
+        booktabs \
+        tools \
         amsmath \
         amsfonts \
         geometry \
@@ -96,7 +100,7 @@ RUN set -eux; \
         ctex && \
     echo "LaTeX packages installation completed."
 
-# 步骤4：清理、验证并按子树拆分，确保最终镜像单层压缩体积远低于 100 MB（适配 Cloudflare 代理上限）
+# 步骤4：清理、验证并按子树拆分 TinyTeX（4 层）与 Noto CJK 字体（2 层），确保所有压缩层远低于 100 MB
 RUN set -eux; \
     export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Performing cleanup and verification..." && \
@@ -107,11 +111,16 @@ RUN set -eux; \
     echo "Verifying installation..." && \
     tlmgr --version && \
     xelatex --version && \
-    mkdir -p /opt/tinytex-split/core /opt/tinytex-split/tex /opt/tinytex-split/fonts && \
+    mkdir -p /opt/tinytex-split/core /opt/tinytex-split/bin /opt/tinytex-split/tex /opt/tinytex-split/fonts && \
+    mv "$HOME/.TinyTeX/bin"/* /opt/tinytex-split/bin/ && \
     mv "$HOME/.TinyTeX/texmf-dist/fonts"/* /opt/tinytex-split/fonts/ && \
     mv "$HOME/.TinyTeX/texmf-dist/tex"/* /opt/tinytex-split/tex/ && \
     mv "$HOME/.TinyTeX"/* /opt/tinytex-split/core/ && \
-    echo "TinyTeX installation, cleanup and layer split completed successfully."
+    mkdir -p /opt/noto-split/sans /opt/noto-split/other && \
+    find /usr/share/fonts/opentype/noto -maxdepth 1 -type f -name '*Sans*' -exec cp -a {} /opt/noto-split/sans/ \; && \
+    find /usr/share/fonts/opentype/noto -maxdepth 1 -type f ! -name '*Sans*' -exec cp -a {} /opt/noto-split/other/ \; && \
+    du -sh /opt/tinytex-split/* /opt/noto-split/* && \
+    echo "TinyTeX and Noto CJK layer split completed successfully."
 
 # =================================================================
 # 第二阶段：构建最终的 Node.js + TeX 运行时镜像
@@ -167,21 +176,19 @@ RUN set -eux; \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-# 独立安装中文字体层，避免与基础运行库合并导致单层体积过大
-# hadolint ignore=DL3008,DL3059
-RUN set -eux; \
-    apt-get update && \
-    apt-get install -y --no-install-recommends fonts-noto-cjk && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+# 分两层复制 Noto CJK 中文字体（Sans 与其余字重拆层，规避 Debian 13 fonts-noto-cjk 单层超 100 MB）
+COPY --from=tex-builder /opt/noto-split/sans /usr/share/fonts/opentype/noto
+COPY --from=tex-builder /opt/noto-split/other /usr/share/fonts/opentype/noto
 
-# 使用 COPY --chown 分三层复制 TinyTeX，彻底消除 chown -R 导致的双倍层复制与单层超 100 MB 问题
+# 使用 COPY --chown 分四层复制精简后的 TinyTeX，确保单层压缩体积远低于 100 MB
 COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/core /usr/local/TinyTeX
+COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/bin /usr/local/TinyTeX/bin
 COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/tex /usr/local/TinyTeX/texmf-dist/tex
 COPY --chown=appuser:nodejs --from=tex-builder /opt/tinytex-split/fonts /usr/local/TinyTeX/texmf-dist/fonts
 
-# 建立架构无关 tlmgr/xelatex 软链并创建工作目录（先校验 tlmgr 路径非空，避免 dirname "" 静默失效）
+# 刷新字体缓存、建立架构无关 tlmgr/xelatex 软链并创建工作目录（先校验 tlmgr 路径非空）
 RUN set -eux; \
+    fc-cache -f && \
     tlmgr_path="$(find /usr/local/TinyTeX/bin -name tlmgr | head -n 1)" && \
     test -n "$tlmgr_path" && \
     ln -sfn "$(dirname "$tlmgr_path")" /usr/local/TinyTeX/bin/default && \

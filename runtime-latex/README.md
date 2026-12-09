@@ -63,7 +63,7 @@ jobs:
 
 - 环境变量：`DEBIAN_FRONTEND`、`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`、`PATH`（含 `/usr/local/TinyTeX/bin/default`）
 - 运行工具：`xelatex`、`tlmgr`、`node`、`npm`、`perl`、`curl`、`bash`
-- 字体与中文支持：`fonts-liberation`、`fonts-noto-cjk`、`xecjk`、`ctex`、`collection-xetex`
+- 字体与中文支持：`fonts-liberation`、`fonts-noto-cjk`、`xecjk`、`ctex`、`xetex`、`fontspec`、`booktabs`、`tools`
 
 ## 安全与维护
 
