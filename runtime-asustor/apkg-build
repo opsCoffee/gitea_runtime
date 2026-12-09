@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SOURCE_DIR="."
+OUTPUT_DIR="."
+WORK_DIR=""
+
+show_help() {
+    cat <<'EOF'
+用法: apkg-build [选项]
+
+零 Python、零 root 依赖的原生 Bash ASUSTOR APKG 2.0 打包与自检工具。
+
+选项:
+  --source <dir>   指定应用源码目录（默认: .）
+  --output <dir>   指定 .apk 输出目录（默认: .）
+  -h, --help       显示此帮助信息
+EOF
+}
+
+error_exit() {
+    echo "错误: $1" >&2
+    exit 1
+}
+
+cleanup() {
+    if [[ -n "$WORK_DIR" && -d "$WORK_DIR" ]]; then
+        rm -rf "$WORK_DIR"
+    fi
+    WORK_DIR=""
+}
+
+trap cleanup EXIT
+
+require_cmd() {
+    local cmd="$1"
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        error_exit "缺少必要命令: $cmd"
+    fi
+}
+
+normalize_lf() {
+    local file="$1"
+    local tmp_file="${file}.lf.tmp"
+    tr -d '\r' < "$file" > "$tmp_file"
+    mv "$tmp_file" "$file"
+}
+
+parse_args() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -h|--help)
+                show_help
+                exit 0
+                ;;
+            --source)
+                if [[ -z "${2-}" ]]; then
+                    error_exit "--source 需要提供目录路径"
+                fi
+                SOURCE_DIR="$2"
+                shift 2
+                ;;
+            --output)
+                if [[ -z "${2-}" ]]; then
+                    error_exit "--output 需要提供目录路径"
+                fi
+                OUTPUT_DIR="$2"
+                shift 2
+                ;;
+            *)
+                error_exit "未知选项: $1"
+                ;;
+        esac
+    done
+}
+
+validate_config() {
+    local config_file="$1"
+    local bom_hex
+
+    if [[ ! -f "$config_file" ]]; then
+        error_exit "缺少 CONTROL/config.json: $config_file"
+    fi
+
+    bom_hex="$(head -c 3 "$config_file" | od -An -tx1 | tr -d ' \n')"
+    if [[ "$bom_hex" == "efbbbf" ]]; then
+        error_exit "CONTROL/config.json 不能包含 UTF-8 BOM"
+    fi
+
+    if ! jq empty "$config_file" >/dev/null 2>&1; then
+        error_exit "CONTROL/config.json 不是合法的 JSON"
+    fi
+
+    PKG_NAME="$(jq -er '.general.package | strings' "$config_file")" || \
+        error_exit "CONTROL/config.json 缺少必填字符串字段: general.package"
+    PKG_DISPLAY_NAME="$(jq -er '.general.name | strings' "$config_file")" || \
+        error_exit "CONTROL/config.json 缺少必填字符串字段: general.name"
+    PKG_VERSION="$(jq -er '.general.version | strings' "$config_file")" || \
+        error_exit "CONTROL/config.json 缺少必填字符串字段: general.version"
+    PKG_ARCH="$(jq -er '.general.architecture | strings' "$config_file")" || \
+        error_exit "CONTROL/config.json 缺少必填字符串字段: general.architecture"
+
+    if [[ -z "$PKG_NAME" || -z "$PKG_DISPLAY_NAME" || -z "$PKG_VERSION" || -z "$PKG_ARCH" ]]; then
+        error_exit "CONTROL/config.json 中的 general.{package,name,version,architecture} 不能为空"
+    fi
+
+    if [[ ! "$PKG_NAME" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; then
+        error_exit "非法的包名字符集 '$PKG_NAME'（仅允许小写字母、数字、'.'、'_'、'-'，且须以字母或数字开头）"
+    fi
+
+    if [[ "$PKG_VERSION" =~ [[:space:]/] || "$PKG_VERSION" == *".."* ]]; then
+        error_exit "非法的版本号: $PKG_VERSION"
+    fi
+
+    if [[ "$PKG_ARCH" =~ [[:space:]/] || "$PKG_ARCH" == *".."* ]]; then
+        error_exit "非法的架构标识: $PKG_ARCH"
+    fi
+}
+
+stage_files() {
+    local src_dir="$1"
+    local stage_control="$2"
+    local stage_data="$3"
+    local item
+    local script_file
+    local txt_file
+
+    cp -R "$src_dir/CONTROL/." "$stage_control/"
+    find "$stage_control" \( -name '.git' -o -name '.gitea' -o -name '.DS_Store' \) -exec rm -rf {} +
+
+    normalize_lf "$stage_control/config.json"
+    chmod 0644 "$stage_control/config.json"
+
+    while IFS= read -r -d '' script_file; do
+        normalize_lf "$script_file"
+        chmod 0755 "$script_file"
+    done < <(find "$stage_control" -type f -name '*.sh' -print0)
+
+    while IFS= read -r -d '' txt_file; do
+        normalize_lf "$txt_file"
+        chmod 0644 "$txt_file"
+    done < <(find "$stage_control" -type f -name '*.txt' -print0)
+
+    for item in app_version LICENSE README.md; do
+        if [[ -f "$src_dir/$item" ]]; then
+            cp -p "$src_dir/$item" "$stage_data/$item"
+        fi
+    done
+
+    if [[ -d "$src_dir/usr" ]]; then
+        mkdir -p "$stage_data/usr"
+        cp -a "$src_dir/usr/." "$stage_data/usr/"
+        find "$stage_data/usr" \( -name '.git' -o -name '.gitea' -o -name '.DS_Store' \) -exec rm -rf {} +
+    fi
+}
+
+verify_apk() {
+    local apk_file="$1"
+    local version_content
+
+    if ! unzip -t "$apk_file" >/dev/null 2>&1; then
+        error_exit "APK ZIP 完整性校验失败: $apk_file"
+    fi
+
+    version_content="$(unzip -p "$apk_file" apkg-version 2>/dev/null || true)"
+    if [[ "$version_content" != "2.0" ]]; then
+        error_exit "apkg-version 内容校验失败（预期 '2.0'，实际 '${version_content}'）"
+    fi
+
+    if ! unzip -p "$apk_file" control.tar.gz | tar -tzf - >/dev/null 2>&1; then
+        error_exit "control.tar.gz 完整性校验失败: $apk_file"
+    fi
+
+    if ! unzip -p "$apk_file" data.tar.gz | tar -tzf - >/dev/null 2>&1; then
+        error_exit "data.tar.gz 完整性校验失败: $apk_file"
+    fi
+}
+
+main() {
+    local abs_source
+    local abs_output
+    local stage_control
+    local stage_data
+    local stage_pkg
+    local output_apk
+
+    parse_args "$@"
+
+    require_cmd jq
+    require_cmd tar
+    require_cmd zip
+    require_cmd unzip
+
+    if [[ ! -d "$SOURCE_DIR" ]]; then
+        error_exit "源码目录不存在: $SOURCE_DIR"
+    fi
+    abs_source="$(cd "$SOURCE_DIR" && pwd)"
+
+    if [[ ! -d "$abs_source/CONTROL" ]]; then
+        error_exit "源码目录缺少 CONTROL/ 目录: $abs_source"
+    fi
+
+    validate_config "$abs_source/CONTROL/config.json"
+
+    mkdir -p "$OUTPUT_DIR"
+    abs_output="$(cd "$OUTPUT_DIR" && pwd)"
+    output_apk="${abs_output}/${PKG_NAME}_${PKG_VERSION}_${PKG_ARCH}.apk"
+
+    WORK_DIR="$(mktemp -d)"
+    stage_control="$WORK_DIR/control"
+    stage_data="$WORK_DIR/data"
+    stage_pkg="$WORK_DIR/pkg"
+    mkdir -p "$stage_control" "$stage_data" "$stage_pkg"
+
+    stage_files "$abs_source" "$stage_control" "$stage_data"
+
+    printf '2.0\n' > "$stage_pkg/apkg-version"
+    tar --numeric-owner --owner=0 --group=0 -C "$stage_control" -czf "$stage_pkg/control.tar.gz" .
+    tar --numeric-owner --owner=0 --group=0 -C "$stage_data" -czf "$stage_pkg/data.tar.gz" .
+
+    rm -f "$output_apk"
+    (
+        cd "$stage_pkg"
+        zip -q -X "$output_apk" apkg-version control.tar.gz data.tar.gz
+    )
+
+    verify_apk "$output_apk"
+    echo "APKG 2.0 打包与校验成功: $output_apk"
+}
+
+main "$@"

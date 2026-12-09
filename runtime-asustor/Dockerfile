@@ -18,11 +18,11 @@ LABEL org.opencontainers.image.authors="kenyon <kenyon@noreply.localhost>" \
       org.opencontainers.image.description="A lightweight runtime environment for ASUSTOR applications" \
       org.opencontainers.image.version="${GITEA_VERSION}" \
       org.opencontainers.image.created="${BUILD_DATE}" \
-      org.opencontainers.image.source="https://git.httpx.online/kenyon/gitea-runtime" \
-      org.opencontainers.image.documentation="https://git.httpx.online/kenyon/gitea-runtime/src/branch/main/runtime-asustor/README.md" \
+      org.opencontainers.image.source="https://git.httpx.online/kenyon/gitea_runtime" \
+      org.opencontainers.image.documentation="https://git.httpx.online/kenyon/gitea_runtime/src/branch/master/runtime-asustor/README.md" \
       org.opencontainers.image.vendor="Gitea Runtime Project" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.url="https://git.httpx.online/kenyon/gitea-runtime"
+      org.opencontainers.image.url="https://git.httpx.online/kenyon/gitea_runtime"
 
 # 设置环境变量
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -37,6 +37,11 @@ RUN set -eux; \
     apt-get update && \
     apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
+        bash \
+        jq \
+        zip \
+        unzip \
+        shellcheck \
         python3 \
         git \
         tzdata \
@@ -46,16 +51,26 @@ RUN set -eux; \
     echo "Asia/Shanghai" > /etc/timezone && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* && \
+    bash --version && \
+    jq --version && \
+    zip --version && \
+    unzip -v && \
+    shellcheck --version && \
     python3 --version && \
     node --version && \
     npm --version
+
+# 安装原生 Bash APKG 2.0 打包工具
+COPY apkg-build /usr/local/bin/apkg-build
+RUN chmod 0755 /usr/local/bin/apkg-build && \
+    apkg-build --help >/dev/null
 
 # 设置工作目录
 WORKDIR /app
 
 # 添加健康检查
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD python3 -c "import sys; sys.exit(0)" || exit 1
+  CMD jq --version && zip --version && apkg-build --help || exit 1
 
 # 设置默认命令
 CMD ["sh"]
