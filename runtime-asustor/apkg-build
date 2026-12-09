@@ -127,7 +127,7 @@ stage_files() {
     local txt_file
 
     cp -R "$src_dir/CONTROL/." "$stage_control/"
-    find "$stage_control" \( -name '.git' -o -name '.gitea' -o -name '.DS_Store' \) -exec rm -rf {} +
+    find "$stage_control" \( -name '.git' -o -name '.gitea' -o -name '.DS_Store' \) -prune -exec rm -rf {} +
 
     normalize_lf "$stage_control/config.json"
     chmod 0644 "$stage_control/config.json"
@@ -145,13 +145,16 @@ stage_files() {
     for item in app_version LICENSE README.md; do
         if [[ -f "$src_dir/$item" ]]; then
             cp -p "$src_dir/$item" "$stage_data/$item"
+            if [[ "$item" == "app_version" ]]; then
+                normalize_lf "$stage_data/$item"
+            fi
         fi
     done
 
     if [[ -d "$src_dir/usr" ]]; then
         mkdir -p "$stage_data/usr"
         cp -a "$src_dir/usr/." "$stage_data/usr/"
-        find "$stage_data/usr" \( -name '.git' -o -name '.gitea' -o -name '.DS_Store' \) -exec rm -rf {} +
+        find "$stage_data/usr" \( -name '.git' -o -name '.gitea' -o -name '.DS_Store' \) -prune -exec rm -rf {} +
     fi
 }
 
