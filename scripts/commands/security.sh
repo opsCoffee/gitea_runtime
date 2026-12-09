@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 set -euo pipefail
 
@@ -180,16 +180,19 @@ scan_with_trivy() {
         return
     fi
 
+    local abs_output_dir
+    abs_output_dir="$(cd "$output_dir" && pwd)"
+
     docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-        -v "$output_dir:/output" aquasec/trivy:latest \
+        -v "$abs_output_dir:/output" aquasec/trivy:latest \
         image --format json --severity "$SEVERITY_LEVELS" \
         --output "/output/trivy-gitea-runtime-${runtime_name}.json" "$image_ref"
     docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-        -v "$output_dir:/output" aquasec/trivy:latest \
+        -v "$abs_output_dir:/output" aquasec/trivy:latest \
         image --format table --severity "$SEVERITY_LEVELS" \
         --output "/output/trivy-gitea-runtime-${runtime_name}.txt" "$image_ref"
     docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-        -v "$output_dir:/output" aquasec/trivy:latest \
+        -v "$abs_output_dir:/output" aquasec/trivy:latest \
         image --format sarif --severity "$SEVERITY_LEVELS" \
         --output "/output/trivy-gitea-runtime-${runtime_name}.sarif" "$image_ref"
 }
@@ -337,7 +340,7 @@ generate_baseline() {
     local baseline_data
     local runtime_name
 
-    baseline_data="{\"timestamp\":\"$(date -Iseconds)\",\"images\":{}}"
+    baseline_data="{\"timestamp\":\"$(date -u +'%Y-%m-%dT%H:%M:%SZ')\",\"images\":{}}"
     for runtime_name in "${TARGET_RUNTIMES[@]}"; do
         local trivy_json="$REPORT_DIR/$runtime_name/trivy-gitea-runtime-${runtime_name}.json"
         local vuln_count
@@ -377,7 +380,7 @@ compare_with_baseline() {
         local change
         local trend="→"
 
-        baseline_count=$(jq -r ".images.${runtime_name}.vulnerability_count // 0" "$baseline_file" 2>/dev/null || echo "0")
+        baseline_count=$(jq -r --arg runtime "$runtime_name" '.images[$runtime].vulnerability_count // 0' "$baseline_file" 2>/dev/null || echo "0")
         if [[ -f "$trivy_json" ]]; then
             current_count=$(jq -r '[.Results[]?.Vulnerabilities[]?] | length' "$trivy_json" 2>/dev/null || echo "0")
         fi
@@ -459,6 +462,7 @@ main() {
 
     if [[ "$DRY_RUN" != true ]]; then
         require_command docker
+        require_command jq
         check_scan_tools
     fi
 

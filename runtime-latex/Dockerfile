@@ -21,7 +21,8 @@ ARG TINYTEX_INSTALLER_SHA256=da22ffb50e2445c8afdeb01acb3c1508d4953eda822d01d4d69
 ENV DEBIAN_FRONTEND=noninteractive
 
 # 安装系统级依赖（包括 XeTeX 运行时依赖）
-RUN apt-get update && \
+RUN set -eux; \
+    apt-get update && \
     apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
         wget \
@@ -39,16 +40,13 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-# 步骤1：下载官方 TinyTeX 安装脚本后显式执行（避免管道直连执行远程内容）
-RUN set -e && \
+# 步骤1：下载官方 TinyTeX 安装脚本并强制校验 SHA256 后显式执行
+RUN set -eux; \
     echo "Installing TinyTeX using official script..." && \
     wget -O /tmp/install-tinytex.sh "$TINYTEX_INSTALLER_URL" && \
     test -s /tmp/install-tinytex.sh && \
-    if [ -n "$TINYTEX_INSTALLER_SHA256" ]; then \
-        echo "$TINYTEX_INSTALLER_SHA256  /tmp/install-tinytex.sh" | sha256sum -c -; \
-    else \
-        echo "Warning: TINYTEX_INSTALLER_SHA256 未设置，跳过安装脚本完整性校验"; \
-    fi && \
+    test -n "$TINYTEX_INSTALLER_SHA256" && \
+    echo "$TINYTEX_INSTALLER_SHA256  /tmp/install-tinytex.sh" | sha256sum -c - && \
     sh /tmp/install-tinytex.sh && \
     rm -f /tmp/install-tinytex.sh && \
     # 创建架构无关的固定软链目录，兼容 amd64 与 arm64
@@ -62,7 +60,7 @@ RUN set -e && \
     echo "TinyTeX installation completed."
 
 # 步骤2：配置 tlmgr 并安装基础包
-RUN set -e && \
+RUN set -eux; \
     export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Configuring tlmgr..." && \
     # 配置 tlmgr 选项
@@ -73,13 +71,13 @@ RUN set -e && \
     tlmgr update --self && \
     echo "tlmgr configuration completed."
 
-# 步骤3：安装必要的 LaTeX 包（容错安装，避免单个包失败影响整体）
-RUN export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
+# 步骤3：安装必要的 LaTeX 包（安装失败即阻断构建，确保核心宏包完整）
+RUN set -eux; \
+    export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Installing essential LaTeX packages..." && \
-    # 定义安装函数，允许单个包失败
     install_package() { \
         echo "Installing $1..."; \
-        tlmgr install "$1" || echo "Warning: Failed to install $1, continuing..."; \
+        tlmgr install "$1"; \
     } && \
     # 安装基础 LaTeX 包
     install_package latex-bin && \
@@ -103,13 +101,13 @@ RUN export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     install_package hyperref && \
     echo "Essential packages installation completed."
 
-# 步骤4：安装中文支持包
-RUN export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
+# 步骤4：安装中文支持包（安装失败即阻断构建）
+RUN set -eux; \
+    export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Installing Chinese support packages..." && \
-    # 定义安装函数，允许单个包失败
     install_package() { \
         echo "Installing $1..."; \
-        tlmgr install "$1" || echo "Warning: Failed to install $1, continuing..."; \
+        tlmgr install "$1"; \
     } && \
     # 安装中文支持的核心包
     install_package xecjk && \
@@ -117,14 +115,14 @@ RUN export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Chinese support packages installation completed."
 
 # 步骤5：清理和验证
-RUN set -e && \
+RUN set -eux; \
     export PATH="$HOME/.TinyTeX/bin/default:$PATH" && \
     echo "Performing cleanup and verification..." && \
     # 清理不必要的文件
-    rm -rf $HOME/.TinyTeX/texmf-dist/doc \
-           $HOME/.TinyTeX/texmf-dist/source \
-           $HOME/.TinyTeX/tlpkg/backups \
-           $HOME/.TinyTeX/tlpkg/temp && \
+    rm -rf "$HOME/.TinyTeX/texmf-dist/doc" \
+           "$HOME/.TinyTeX/texmf-dist/source" \
+           "$HOME/.TinyTeX/tlpkg/backups" \
+           "$HOME/.TinyTeX/tlpkg/temp" && \
     # 验证安装
     echo "Verifying installation..." && \
     tlmgr --version && \
@@ -139,8 +137,6 @@ FROM node:${NODE_VERSION}-trixie-slim
 # 重新声明运行时需要的构建参数
 ARG NODE_VERSION=22.23.0
 ARG TINYTEX_VERSION=2026.04
-ARG TINYTEX_INSTALLER_URL=https://yihui.org/tinytex/install-bin-unix.sh
-ARG TINYTEX_INSTALLER_SHA256=da22ffb50e2445c8afdeb01acb3c1508d4953eda822d01d4d6964ca45c89d765
 ARG GITEA_VERSION=dev
 ARG BUILD_DATE
 
@@ -164,7 +160,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATH="/usr/local/TinyTeX/bin/default:$PATH"
 
 # 安装 TeX 运行所需的动态链接库和系统工具
-RUN apt-get update && \
+RUN set -eux; \
+    apt-get update && \
     apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
         perl \
@@ -185,14 +182,16 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 # 创建非 root 用户（使用与项目一致的 UID/GID）
-RUN groupadd -g 1001 nodejs && \
+RUN set -eux; \
+    groupadd -g 1001 nodejs && \
     useradd -r -u 1001 -g nodejs appuser
 
 # 将精简后的 TinyTeX 复制到最终镜像
 COPY --from=tex-builder /root/.TinyTeX /usr/local/TinyTeX
 
 # 设置 TinyTeX 权限并创建必要目录
-RUN ln -sfn "$(dirname "$(find /usr/local/TinyTeX/bin -name tlmgr | head -n 1)")" /usr/local/TinyTeX/bin/default && \
+RUN set -eux; \
+    ln -sfn "$(dirname "$(find /usr/local/TinyTeX/bin -name tlmgr | head -n 1)")" /usr/local/TinyTeX/bin/default && \
     chown -R appuser:nodejs /usr/local/TinyTeX && \
     mkdir -p /app /home/appuser /home/appuser/tmp && \
     chown -R appuser:nodejs /app /home/appuser && \

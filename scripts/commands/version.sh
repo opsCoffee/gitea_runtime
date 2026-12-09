@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 set -euo pipefail
 
@@ -91,10 +91,10 @@ bump_version() {
 
     local new_version="${major}.${minor}.${patch}"
     if [[ "$DRY_RUN" == true ]]; then
-        log_info "[dry-run] 版本将从 ${current_version} 升级到 ${new_version}"
+        log_info "[dry-run] 版本将从 ${current_version} 升级到 ${new_version}" >&2
     else
         echo "$new_version" > "$VERSION_FILE"
-        log_success "✅ 版本已升级: ${current_version} -> ${new_version}"
+        log_success "✅ 版本已升级: ${current_version} -> ${new_version}" >&2
     fi
 
     echo "$new_version"
@@ -149,7 +149,27 @@ EOF
         return
     fi
 
+    local unreleased_body
+    local unreleased_trimmed
+    local has_unreleased_entries=false
     local existing_releases
+
+    unreleased_body=$(awk '
+        /^## \[未发布\]/ { in_unreleased=1; next }
+        /^## \[[0-9]/ { if (in_unreleased) exit }
+        in_unreleased { print }
+    ' "$CHANGELOG_FILE")
+
+    unreleased_trimmed=$(printf '%s\n' "$unreleased_body" | awk '
+        NF { started=1 }
+        started { lines[++n]=$0; if (NF) last=n }
+        END { for (i=1; i<=last; i++) print lines[i] }
+    ')
+
+    if printf '%s\n' "$unreleased_trimmed" | grep -Eqv '^[[:space:]]*($|###[[:space:]])'; then
+        has_unreleased_entries=true
+    fi
+
     existing_releases=$(awk '/^## \[[0-9]/{found=1} found{print}' "$CHANGELOG_FILE")
     {
         echo "# 变更日志"
@@ -168,17 +188,21 @@ EOF
         echo
         echo "## [${version}] - ${release_date}"
         echo
-        echo "### 新增"
-        echo "- 待补充"
-        echo
-        echo "### 变更"
-        echo "- 待补充"
-        echo
-        echo "### 修复"
-        echo "- 待补充"
-        echo
-        echo "### 移除"
-        echo "- 无"
+        if [[ "$has_unreleased_entries" == true ]]; then
+            printf '%s\n' "$unreleased_trimmed"
+        else
+            echo "### 新增"
+            echo "- 待补充"
+            echo
+            echo "### 变更"
+            echo "- 待补充"
+            echo
+            echo "### 修复"
+            echo "- 待补充"
+            echo
+            echo "### 移除"
+            echo "- 无"
+        fi
         if [[ -n "$existing_releases" ]]; then
             echo
             printf '%s\n' "$existing_releases"

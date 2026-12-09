@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 set -euo pipefail
 
@@ -135,13 +135,13 @@ analyze_dockerfile() {
 
     dockerfile_path="$(runtime_context_dir "$runtime_name")/Dockerfile"
     validate_runtime_context "$runtime_name"
-    run_count=$(grep -c '^RUN' "$dockerfile_path")
+    run_count=$(grep -c '^RUN' "$dockerfile_path" || true)
 
     report_append_lines "$OPTIMIZATION_REPORT" "## Dockerfile 分析 - $runtime_name" ""
     if [[ "$run_count" -gt 5 ]]; then
         report_append_line "$OPTIMIZATION_REPORT" "- 合并 RUN 指令以减少层数 (当前: $run_count 个)"
     fi
-    if ! grep -q 'rm -rf.*cache\|rm -rf.*tmp' "$dockerfile_path"; then
+    if ! grep -Eq 'rm -rf.*(/var/lib/apt/lists|cache|tmp)' "$dockerfile_path"; then
         report_append_line "$OPTIMIZATION_REPORT" "- 添加缓存清理命令"
     fi
     if ! grep -q '^USER ' "$dockerfile_path"; then

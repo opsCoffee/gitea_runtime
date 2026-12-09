@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 set -euo pipefail
 
@@ -145,6 +145,12 @@ main() {
         'ARG TINYTEX_INSTALLER_SHA256=' \
         'TinyTeX 安装脚本缺少默认 SHA256 校验值' \
         "${latex_targets[@]}"
+    # shellcheck disable=SC2016
+    check_pattern_absent \
+        'if[[:space:]]+\[[[:space:]]+-n[[:space:]]+"?\$TINYTEX_INSTALLER_SHA256"?[[:space:]]*\]|TINYTEX_INSTALLER_SHA256.*(跳过|skip)' \
+        'if [ -n "$TINYTEX_INSTALLER_SHA256" ]; then sha256sum -c -; else echo "Warning: TINYTEX_INSTALLER_SHA256 未设置，跳过校验"; fi' \
+        'TinyTeX 安装脚本允许在 SHA256 为空时跳过校验' \
+        "${latex_targets[@]}"
     check_pattern_absent \
         'npm[[:space:]]+install[[:space:]]+-g[[:space:]]+(npm@latest|markdownlint-cli2([[:space:]]|$))' \
         'RUN npm install -g markdownlint-cli2' \
@@ -152,7 +158,7 @@ main() {
 
     echo "Dockerfile 安全校验通过"
     echo "检查范围: ${TARGET_DISPLAY}"
-    echo "已校验项目: 禁止 curl|shell、wget|shell、GITHUB_WORKSPACE、Alpine 基础镜像、x86_64 硬编码路径、未校验远程安装器及未锁版本 npm 依赖"
+    echo "已校验项目: 禁止 curl|shell、wget|shell、GITHUB_WORKSPACE、Alpine 基础镜像、x86_64 硬编码路径、未校验或可跳过校验的远程安装器及未锁版本 npm 依赖"
 }
 
 main "$@"
