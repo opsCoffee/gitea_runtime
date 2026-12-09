@@ -62,14 +62,14 @@ jobs:
 
 ## 预装工具与环境
 
-- 环境变量：`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`、`PATH`
-- 运行工具：`java`、`mvn`、`node`、`npm`、`unzip`
-- Maven 版本：`3.9.16`
-- 本地仓库：`/home/appuser/.m2`
+- 环境变量：`DEBIAN_FRONTEND`、`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`、`PATH`
+- 运行工具：`java`（Liberica JDK 17）、`mvn`（`3.9.16`）、`node`（22.x）、`npm`（`11.4.2`）
+- 辅助工具：`bash`、`curl`、`git`、`gnupg`、`xz-utils`、`tar`、`unzip`、`tzdata`、`ca-certificates`
+- 本地仓库：`/home/appuser/.m2/repository`
 
 ## 安全与维护
 
 - 以非 root 用户 `appuser` 运行
 - Maven 发行包使用固定版本与 SHA512 校验
-- Node.js 通过显式 NodeSource keyring 仓库安装
-- Dockerfile 风格维护遵循 [docs/DOCKERFILE_STYLE.md](../docs/DOCKERFILE_STYLE.md)
+- Node.js 通过显式 NodeSource keyring 仓库安装并锁定 npm 版本
+- Dockerfile 风格维护遵循 [Dockerfile 风格规范](../docs/content/docs/design/dockerfile-style.md)

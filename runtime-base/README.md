@@ -12,7 +12,7 @@
 | 默认用户 | `nextjs` |
 | 工作目录 | `/app` |
 | 默认命令 | `node` |
-| 关键工具 | `node`, `npm`, `git`, `bash`, `rsync` |
+| 关键工具 | `node`, `npm`, `git`, `bash`, `rsync`, `openssh-client` |
 
 ## 构建
 
@@ -61,12 +61,12 @@ jobs:
 
 ## 预装工具与环境
 
-- 环境变量：`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`
+- 环境变量：`DEBIAN_FRONTEND`、`LANG`、`LANGUAGE`、`LC_ALL`、`TZ`
 - 运行工具：`node`、`npm`
-- 辅助工具：`bash`、`curl`、`vim`、`git`、`openssh-client`、`rsync`
+- 辅助工具：`bash`、`curl`、`dos2unix`、`vim`、`git`、`openssh-client`、`rsync`、`tzdata`、`ca-certificates`
 
 ## 安全与维护
 
 - 以非 root 用户 `nextjs` 运行
 - 默认包含健康检查
-- Dockerfile 风格维护遵循 [docs/DOCKERFILE_STYLE.md](../docs/DOCKERFILE_STYLE.md)
+- Dockerfile 风格维护遵循 [Dockerfile 风格规范](../docs/content/docs/design/dockerfile-style.md)

@@ -1,0 +1,54 @@
+title: Gitea Runtime
+baseURL: https://git.httpx.online/kenyon/gitea_runtime/
+defaultContentLanguage: zh
+enableGitInfo: true
+
+languages:
+  zh:
+    label: 简体中文
+    locale: zh-CN
+    weight: 1
+    title: Gitea Runtime
+    params:
+      description: 面向 Gitea Actions Runner 的标准化多架构容器运行时镜像集与统一构建、测试、安全门禁工具链
+    menus:
+      main:
+        - { name: 文档, pageRef: /docs, weight: 10 }
+        - { name: 意图, pageRef: /docs/intent, weight: 20 }
+        - { name: 架构, pageRef: /docs/architecture, weight: 30 }
+        - { name: 设计, pageRef: /docs/design, weight: 40 }
+        - { name: 实现, pageRef: /docs/implementation, weight: 50 }
+        - { name: 测试, pageRef: /docs/testing, weight: 60 }
+        - { name: 历史, pageRef: /docs/history, weight: 70 }
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+    parser:
+      attribute:
+        block: true
+      wrapStandAloneImageWithinParagraph: false
+  highlight:
+    noClasses: false
+
+params:
+  offline_search: true
+  github_repo: https://git.httpx.online/kenyon/gitea_runtime
+  github_branch: master
+  github_subdir: docs
+  ui:
+    preset: slate
+    preset_menu: [paper, slate, github, ink, news, terminal]
+    dark_mode: true
+    sidebar_menu_foldable: true
+    section_index: cards
+
+outputs:
+  home: [HTML, markdown, LLMS]
+  page: [HTML, markdown]
+  section: [HTML, RSS, print, markdown]
+
+module:
+  imports:
+    - path: github.com/pgsty/oink

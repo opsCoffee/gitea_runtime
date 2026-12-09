@@ -1,120 +1,84 @@
 # AGENTS.md
 
-本文件用于给后续进入本仓库的代理提供稳定、可执行的项目约束。内容基于当前仓库已经落地并验证过的做法，而不是泛化建议。
+本文件为进入 `kenyon/gitea_runtime` 仓库的工程代理提供稳定、可执行的硬约束、目录边界与验证入口。详细背景与设计沉淀已统一收口至 `docs/` 六维文档站，按需读取即可。
 
-## 1. 仓库与沟通约定
+## 1. 仓库定位与基本约定
 
-- **仓库真实名称**：`kenyon/gitea_runtime`（Gitea 实例 `https://git.httpx.online/kenyon/gitea_runtime`，默认分支 `master`；注意区分于旧文档或镜像标签中的 `gitea-runtime`）。
-- 一律使用简体中文沟通、记录和文档整理。
-- `.agent/` 与 `.agents/` 属于本地过程工作目录，已加入 `.gitignore`，严禁将其提交入库。
+- **仓库真实名称**：`kenyon/gitea_runtime`（Gitea 实例 `https://git.httpx.online/kenyon/gitea_runtime`，默认分支 `master`；镜像名为 `gitea-runtime-<name>`）。
+- **语言**：一律使用简体中文沟通、提交与编写文档。
+- **过程目录与技能目录**：`.agent/` 与 `.agents/*` 为本地过程工作目录（已忽略），仅放行仓库级技能 `.agents/skills/`（见 [.agents/skills/gitea-runtime-dev/SKILL.md](.agents/skills/gitea-runtime-dev/SKILL.md)）。
 
-## 2. 工作方式
+## 2. 文档路由（按需读取）
 
-- 优先做系统化收敛，不要继续“发现一点修一点”的碎片化迭代。
-- 没有明确收益时，不保留没必要的历史兼容。
-- 只做当前目标直接需要的改动，不顺手扩散到周边重构。
-- 先验证、再扩大范围；真实行为优先于纸面分析。
+- [docs/README.md](docs/README.md)：Hugo + OINK 文档站本地预览、生产构建与排错说明
+- [01 意图（Intent）](docs/content/docs/intent/_index.md)：项目愿景、核心痛点、工程红线与快速上手
+- [02 架构（Architecture）](docs/content/docs/architecture/_index.md)：分层工具链、六大运行时矩阵、GitHub Actions 构建发布链路与安全边界
+- [03 设计（Design）](docs/content/docs/design/_index.md)：核心 ADR 账本、[Dockerfile 风格规范](docs/content/docs/design/dockerfile-style.md)、CalVer/SemVer 版本契约与 CLI 契约
+- [04 实现（Implementation）](docs/content/docs/implementation/_index.md)：`runtimectl.sh` 分层脚本、多阶段构建、`apkg-build` 原生打包与 TinyTeX 多架构实现
+- [05 测试（Testing）](docs/content/docs/testing/_index.md)：静态安全门禁、冒烟回归测试与安全/性能验证
+- [06 历史（History）](docs/content/docs/history/_index.md)：2024–2026 真实演进时间轴与历史优化/踩坑账本
 
-## 3. 脚本入口约定
+## 3. 目录边界与脚本入口
 
-- 项目脚本统一入口是 [scripts/runtimectl.sh](scripts/runtimectl.sh)。
-- 不要恢复根目录 `build.sh`、`test_images.sh`、`run_full_pipeline.sh` 这类旧多入口脚本。
-- 子命令实现放在 [scripts/commands](scripts/commands)。
-- 公共能力放在 [scripts/lib](scripts/lib)。
-- CI 专用适配层放在 [scripts/ci](scripts/ci)，不要把 CI 内联 shell 再堆回 workflow。
+- 统一 CLI 入口为 [scripts/runtimectl.sh](scripts/runtimectl.sh)，支持子命令：`build`、`test`、`security`、`performance`、`optimize`、`pipeline`、`version`。
+- 子命令实现位于 [scripts/commands](scripts/commands)，公共库位于 [scripts/lib](scripts/lib)，CI 适配脚本位于 [scripts/ci](scripts/ci)。
+- 严禁恢复根目录旧多入口脚本（`build.sh`、`test_images.sh` 等），严禁将内联 shell 逻辑堆回 `.github/workflows/build.yml`。
+- 各 `runtime-*/README.md` 保持统一 8 段 H2 模板（`定位`、`镜像信息`、`构建`、`最小验证`、`常用用法`、`在 Gitea Actions 中使用`、`预装工具与环境`、`安全与维护`）且不使用 Emoji。
 
-当前主要命令：
-- `build`
-- `test`
-- `security`
-- `performance`
-- `optimize`
-- `pipeline`
-- `version`
+## 4. 关键历史决策（ADR 摘要）与工程红线
 
-## 4. Dockerfile 约定与安全红线
+1. **禁止 Gitea CI 自建 Runner 镜像**：严禁通过 Gitea Actions/CI 构建本仓 Actions Runner 镜像，统一由 `.github/workflows/build.yml` 交由 GitHub Actions 构建、扫描并推送至 `git.httpx.online/kenyon`。
+2. **全面禁用 Alpine，统一 Debian Trixie Slim**：因 musl 兼容性与安全隐患全面淘汰 Alpine；除 `runtime-maven` 采用 `bellsoft/liberica-openjdk-debian:17` 外，其余运行时统一基于 `node:22.23.0-trixie-slim`（`runtime-latex` 构建阶段基于 `debian:13-slim`）。
+3. **`runtime-asustor` 保留 `root` 与原生 Bash `apkg-build`**：`runtime-asustor` 必须保留默认 `root` 运行（避免 Runner 工作区权限中断），同时提供零 Python、零 root 依赖的原生 Bash `apkg-build`（强制 LF 换行、拒绝 UTF-8 BOM、白名单 staging、`tar --numeric-owner --owner=0 --group=0` 及 ZIP+tar 完整性自检），并已预装 `curl`（PR #11）。
+4. **多架构与供应链安全红线**（由 `scripts/ci/verify_dockerfile_safety.sh` 强阻断）：
+   - 严禁 `curl | sh`、`wget | bash` 等远程脚本管道直连执行；
+   - 严禁构建阶段依赖 `$GITHUB_WORKSPACE`；
+   - 严禁全局 `npm install -g` 未锁定版本，Go 工具须显式锁定版本（如 `nuclei@${NUCLEI_VERSION}`）；
+   - `runtime-latex` 必须通过 `TinyTeX/bin/default` 软链兼容 amd64/arm64，禁止硬编码 `x86_64-linux`，且 `TINYTEX_INSTALLER_SHA256` 必须提供默认校验值；
+   - 需要在某 stage 内使用的 `ARG` 必须在该 stage 内重新声明；OCI 标签统一指向真实仓库名 `kenyon/gitea_runtime` 与 `master` 分支文档链接。
+5. **双轨版本解耦契约**：镜像发布使用 UTC CalVer `vYYYYMMDD` 作为不可变标签与 OCI `org.opencontainers.image.version`，并同步推送 `:latest`（下游消费者统一引用 `:latest`）；仓库工具链自身使用 `VERSION`（SemVer）独立演进。
 
-- Dockerfile 风格规范以 [docs/DOCKERFILE_STYLE.md](docs/DOCKERFILE_STYLE.md) 为准。
-- 以下项目尽量保持一致：文件头说明、OCI 标签、环境变量顺序、`WORKDIR` / `USER` / `HEALTHCHECK` / `CMD`。
-- 需要在某个 stage 内使用的 `ARG`，必须在该 stage 重新声明，不要依赖隐含作用域。
-- 非必要不要改默认命令、用户或工作目录；这些都已经通过真实测试验证。
-- **`verify_dockerfile_safety.sh` 强制安全红线**（CI 门禁阻断）：
-  - 禁止 `curl|sh`、`wget|bash` 等远程脚本管道执行；
-  - 禁止使用存在 musl 安全与兼容风险的 Alpine 基础镜像（统一基于 Debian 13 `trixie-slim`）；
-  - 禁止全局 `npm install -g` 未锁定版本号（如 `npm@latest` 或未指定 `@<version>`）；
-  - 禁止构建阶段依赖 `$GITHUB_WORKSPACE`、硬编码 `TinyTeX/bin/x86_64-linux` 路径或缺失 `TINYTEX_INSTALLER_SHA256` 默认校验值。
+## 5. 下游消费者拓扑与跨仓约定
 
-## 5. 各 Runtime 关键定位
-
-- `runtime-asustor`：ASUSTOR 原生 Bash APKG 工具链运行时，核心工具链包含 `jq`、`zip`、`unzip`、`shellcheck`、`apkg-build`，面向 APKG 打包与脚本校验场景。
-- `runtime-latex`：stage 内需重声明 `ARG`，TinyTeX 官方安装脚本依赖 `xz-utils`。
-- `runtime-maven`：固定版本下载地址须使用可验证且稳定的官方源，非 root 用户须具备可写的 Maven 本地仓库目录。
-- `runtime-markdown`：`markdownlint-cli2` 入口脚本依赖 `markdownlint-cli2.mjs`，不能只复制单个 bin 文件。
-
-## 6. 下游消费者连接矩阵（全实例自建仓拓扑）
-
-| 镜像标签 | 下游消费者仓库 | 工具契约与维护说明 |
+| 镜像标签 | 下游消费者仓库 | 核心工具契约 |
 | --- | --- | --- |
-| `gitea-runtime-asustor:latest` | `AsustorAppCentral` 组织 7 个活跃仓库：`adm-gitea`、`adm-navidrome`、`adm-postgresql`、`adm-qinglong`、`adm-syncthing`、`adm-template`、`adm-master` | `bash`、`jq`、`zip`、`unzip`、`git`、`python3`（PR #2 补齐 `jq`/`zip`/`unzip`/`shellcheck`/`apkg-build`） |
-| `gitea-runtime-maven:latest` | `0xMonkey` 组织 6 个活跃仓库：`.profile-private`、`BurpFastJsonScan`、`BurpShiroPassiveScan`、`DetSql`、`kmain`（默认分支 `xia_yue`）、`onescan` | Liberica JDK 17、`mvn`、`git`、`bash`、`unzip`（PR #5 补齐 `unzip` 供 `BurpShiroPassiveScan` Fat JAR Manifest 校验；严禁使用已 404 的旧名 `kenyon/mavenruntime`） |
-| `gitea-runtime-base:latest` | `kenyon/MyDict`、`kenyon/Posts` | `MyDict`：`awk`、`git`；`Posts`：`rsync`、`git`、`openssh-client`（PR #6 补齐 `rsync`） |
-| `gitea-runtime-latex:latest` | `kenyon/MyResume` | `xelatex` |
-| `gitea-runtime-template:latest` | `kenyon/MyTemplates`（5 个工作流） | `nuclei`、`git` |
-| `gitea-runtime-markdown:latest` | 当前全实例 0 消费者 | 保留观察 |
+| `gitea-runtime-asustor:latest` | `AsustorAppCentral/adm-apps`（已由原多仓合并为单仓，打包脚本路径 `scripts/build-apkg.sh`） | `bash`、`curl`（PR #11）、`jq`、`zip`、`unzip`、`shellcheck`、`apkg-build`、`git`、`python3` |
+| `gitea-runtime-maven:latest` | `0xMonkey` 组织 6 个活跃仓库（`.profile-private`、`BurpFastJsonScan`、`BurpShiroPassiveScan`、`DetSql`、`kmain`、`onescan`） | Liberica JDK 17、`mvn`、`git`、`bash`、`unzip`（PR #5） |
+| `gitea-runtime-base:latest` | `kenyon/MyDict`、`kenyon/Posts` | `node`、`npm`、`git`、`awk`、`openssh-client`、`rsync`（PR #6） |
+| `gitea-runtime-latex:latest` | `kenyon/MyResume` | `xelatex`、`tlmgr`、`fonts-noto-cjk`、`ctex` |
+| `gitea-runtime-template:latest` | `kenyon/MyTemplates`（5 个工作流） | `nuclei`、`generate-checksum`、`git` |
+| `gitea-runtime-markdown:latest` | 当前全实例 0 消费者（保留观察） | `markdownlint-cli2`、`node`、`python3` |
 
-## 7. 版本标识与消费契约
+- **跨仓发布顺序**：下游新增容器工具依赖时，必须先合并本仓 PR 并完成镜像构建推送，再合并下游消费者 PR。
+- **暂缓事项**：`AsustorAppCentral/adm-apps` 目前保留仓内 `scripts/build-apkg.sh`，是否切换为镜像内置 `/usr/local/bin/apkg-build` 待维护者另行确定，勿擅自切换。
+- **已废弃资产**：`runtime-claudecode` 已从源码删除；Registry 中的旧名镜像均可由现役 6 个 `gitea-runtime-*` 完整替代。
 
-- **提供方（本仓）**：CI 发布统一使用 UTC CalVer `vYYYYMMDD` 驱动 OCI `org.opencontainers.image.version` 与不可变日期标签，并同步推送 `:latest`（PR #7）。
-- **消费者（所有下游仓库）**：**统一引用 `:latest`**，避免镜像升级后逐仓修改配置导致工作量膨胀与版本漂移；日期标签仅用于回滚与审计追溯。
+## 6. 本地门禁与验证命令
 
-## 8. 跨仓变更联动与隐含红线
-
-- **跨仓发布顺序**：下游新增容器工具依赖时，必须**先合并并发布本仓对应 PR 并构建推送镜像**，再合并下游消费者 PR。
-- **安全与 OCI 标签规范**：Dockerfile 必须通过 `scripts/ci/verify_dockerfile_safety.sh`（禁用 `curl | bash`、非 root 运行、校验和或可信 APT 源）；OCI 标签统一使用仓库真实名 `gitea_runtime`（下划线，PR #4）。
-- **已废弃历史资产**：`runtime-claudecode` 已从源码删除且全实例已清除 `claude -p` 依赖；Registry 中 `alpine_runtime`、`asustor_runtime`、`template_runtime`、`tinytex-node`、`gitea-runtime-claudecode` 均可由现役镜像完整替代。
-- **暂缓事项**：`AsustorAppCentral` 各子仓暂保留本地 `.gitea/script/build-apkg.sh`，是否切换为镜像内置 `/usr/local/bin/apkg-build` 待维护者另行确定，勿擅自切换。
-
-## 9. 文档约定
-
-- 文档导航入口是 [README.md](README.md) 与 [docs/README.md](docs/README.md)。
-- 根 README 负责项目总览、运行时矩阵、统一命令入口与文档导航，不要再次变回“信息堆场”。
-- 各 runtime README 统一使用：`定位`、`镜像信息`、`构建`、`最小验证`、`常用用法`、`在 Gitea Actions 中使用`、`预装工具与环境`、`安全与维护`；仅在确有必要时增加额外章节。
-
-## 10. 本地门禁与验证顺序
-
-### 本地核心门禁命令（改动后必跑）
+### 核心门禁（改动后必跑）
 
 ```bash
 ./scripts/ci/verify_dockerfile_safety.sh
 ./scripts/ci/verify_workflow_config.sh
-./tests/smoke/runtimectl_smoke.sh
+bash ./tests/smoke/runtimectl_smoke.sh
 ```
 
-### 脚本/文档改动补充校验
+### 脚本与文档站门禁
 
 ```bash
 bash -n scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/runtimectl_smoke.sh
 shellcheck -x scripts/runtimectl.sh scripts/commands/*.sh scripts/lib/*.sh scripts/ci/*.sh tests/smoke/runtimectl_smoke.sh
+GOWORK=off HUGO_MODULE_WORKSPACE=off hugo --cleanDestinationDir --gc --minify --environment production --printPathWarnings -s docs
 ```
 
 ### Dockerfile 改动后真实验证
-
-优先做针对性真实构建与测试，不要只停留在 dry-run 或静态检查：
 
 ```bash
 ./scripts/runtimectl.sh build --only <runtime> --platforms linux/amd64 --tag <tag>
 ./scripts/runtimectl.sh test --only <runtime> --tag <tag>
 ```
 
-## 11. 已知环境型限制
+## 7. 环境限制与提交前检查
 
-- `performance` 命令依赖宿主安装 `numfmt`；非 `--analyze-only` 模式还依赖 `bc`。
-- `security` 命令在宿主没有本地扫描器时，会尝试通过 Docker 拉取 Trivy 镜像，受外部镜像仓库可用性影响。
-- `latex` 构建和测试明显更慢，不要用普通镜像的耗时预期去判断它“卡死”。
-- `optimize` 运行后可能生成 `Dockerfile.optimized` 一类副产物，测试结束后不要留在工作树里。
-
-## 12. 提交前检查
-
-- 确认 `git ls-files .agent` 为空，且工作树没有临时测试副产物残留。
-- 确认本地门禁脚本全部通过。
-- 确认文档导航仍然可用，且与当前脚本/workflow 行为一致。
+- `performance` 依赖宿主 `numfmt`（非 `--analyze-only` 还依赖 `bc`）；`security` 在无本地扫描器时会尝试拉取 Trivy 镜像；`latex` 构建与测试耗时显著更长。
+- 提交前确认：`.agent/`、`docs/public/`、`docs/resources/`、`docs/.hugo_build.lock` 与 `Dockerfile.optimized` 等临时副产物均未进入工作树或暂存区。
